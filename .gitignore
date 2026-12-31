@@ -1,0 +1,14 @@
+# your own games stay on your computer
+projects/
+roms/
+# made while building
+build/
+build-w*/
+__pycache__/
+*.pyc
+*.tmp
+# sketches and work notes, only on the owner's computer
+redraw/
+/PROGRESS.md
+/BACKLOG.md
+/CLAUDE.md
