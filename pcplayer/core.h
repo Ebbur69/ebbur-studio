@@ -13,6 +13,9 @@ static u32 screen[W * H], shade[3][64]; static int strict;               /* stri
 static u16 vAddr, vHalf; static u8 vCode, vSecond, vFill, vint, hint, overflow; static int line, hCount;
 static u8 zbus, zreset_ = 1; static u32 zbank;
 static u16 pads[2]; static u8 th[2], thN[2], ctl[2]; static int thLine[2], lines;
+static int SPEED = 900;                                                  /* work for the main processor in one line when not strict; 488 = the console */
+static u32 vFrom = 0xFFFFFFFFu;                                          /* where in the ROM the word being copied comes from */
+static u32 dotA[W], dotB[W], dotS[W];                                    /* the pattern << 6 | which dot in it, for full colours */
 static int lineMask;                                                     /* how far into the line, 0..3419 */
 #include "sound.h"
 #include "m68k.h"
@@ -43,6 +46,7 @@ static void padWrite(int p, u8 v)
     th[p] = t;
 }
 
+static u32 rd16(u32 a);
 /* ---- picture chip ---- */
 static void setColor(int i, u16 v)
 {
@@ -55,11 +59,12 @@ static void setColor(int i, u16 v)
         shade[s][i] = out;
     }
 }
+#include "full.h"
 static void vdpPut(u16 v)
 {
     switch (vCode & 15)
     {
-    case 1: vram[vAddr & ~1] = vAddr & 1 ? (u8)v : v >> 8; vram[vAddr | 1] = vAddr & 1 ? v >> 8 : (u8)v; break;
+    case 1: vram[vAddr & ~1] = vAddr & 1 ? (u8)v : v >> 8; vram[vAddr | 1] = vAddr & 1 ? v >> 8 : (u8)v; if (full.ready) fullTag(vAddr, vFrom); break;
     case 3: setColor(vAddr >> 1 & 63, v); break;
     case 5: vsram[vAddr >> 1 & 63] = v & 0x7FF;
     }
@@ -72,7 +77,7 @@ static void vdpData(u16 v)
     {
         u32 n = vreg[19] | vreg[20] << 8; if (!n) n = 0x10000;
         vFill = 0; vdpPut(v);
-        if ((vCode & 15) == 1) while (n--) { vram[vAddr ^ 1] = v >> 8; vAddr += vreg[15]; }
+        if ((vCode & 15) == 1) while (n--) { vram[vAddr ^ 1] = v >> 8; if (full.ready) full.tag[vAddr >> 5] = NONE; vAddr += vreg[15]; }
         else while (n--) vdpPut(v);
         vreg[19] = vreg[20] = 0; return;
     }
@@ -93,13 +98,13 @@ static void vdpControl(u16 v)
     if (vreg[23] >> 6 == 3)
     {
         a = vreg[21] | vreg[22] << 8;
-        while (n--) { vram[vAddr] = vram[a++ & 0xFFFF]; vAddr += vreg[15]; }
+        while (n--) { vram[vAddr] = vram[a++ & 0xFFFF]; if (full.ready) full.tag[vAddr >> 5] = NONE; vAddr += vreg[15]; }
     }
     else
     {
         a = (u32)(vreg[21] | vreg[22] << 8 | (vreg[23] & 127) << 16) << 1;
-        while (n--) { vdpPut(rd16(a)); a = (a & 0xFE0000) | ((a + 2) & 0x1FFFF); }
-        a >>= 1; vreg[21] = (u8)a; vreg[22] = a >> 8 & 0xFF;
+        while (n--) { vFrom = a < romSize ? a : NONE; vdpPut(rd16(a)); a = (a & 0xFE0000) | ((a + 2) & 0x1FFFF); }
+        vFrom = NONE; a >>= 1; vreg[21] = (u8)a; vreg[22] = a >> 8 & 0xFF;
     }
     vreg[19] = vreg[20] = 0;
 }
@@ -120,6 +125,7 @@ static u16 vdpStatus(void)
 #define PIC(t, x, y) (vram[((t) & 0x7FF) * 32 + ((t) & 0x1000 ? 7 - (y) : (y)) * 4 + (((t) & 0x800 ? 7 - (x) : (x)) >> 1)] >> ((((t) & 0x800 ? 7 - (x) : (x)) & 1) ? 0 : 4) & 15)
 static u16 word(u32 a) { a &= 0xFFFE; return vram[a] << 8 | vram[a + 1]; }
 /* a pixel: 0..63 colour, 0x80 in front, colour number 0 = nothing */
+static u32 dotOf(int t, int x, int y) { return ((t & 0x7FF) << 6 | (t & 0x1000 ? 7 - y : y) << 3 | (t & 0x800 ? 7 - x : x)); }
 static void drawPlane(u8 *out, int b, int y)
 {
     static const int size[4] = {32, 64, 64, 128};
@@ -134,6 +140,7 @@ static void drawPlane(u8 *out, int b, int y)
             last = px >> 3; t = word(base + ((py >> 3) * w + last) * 2);
         }
         c = PIC(t, px & 7, py & 7);
+        if (full.on) (b ? dotB : dotA)[x] = dotOf(t, px & 7, py & 7);
         out[x] = c ? c | (t >> 9 & 0x30) | (t >> 8 & 0x80) : 0;
     }
 }
@@ -146,6 +153,7 @@ static void drawWindow(u8 *out, int y)
     for (x = a; x < b; x++)
     {
         int t = word(base + ((y >> 3) * 64 + (x >> 3)) * 2), c = PIC(t, x & 7, y & 7);
+        if (full.on) dotA[x] = dotOf(t, x & 7, y & 7);
         out[x] = c ? c | (t >> 9 & 0x30) | (t >> 8 & 0x80) : 0;
     }
 }
@@ -168,13 +176,14 @@ static void drawSprites_(u8 *out, int y)
             if (sx + x < 0 || sx + x >= W || (out[sx + x] & 15)) continue;
             k = (t & 0x7FF) + (px >> 3) * h + (r >> 3);
             c = vram[((k & 0x7FF) * 32 + (r & 7) * 4 + ((px & 7) >> 1))] >> (px & 1 ? 0 : 4) & 15;
-            if (c) out[sx + x] = c | (t >> 9 & 0x30) | (t >> 8 & 0x80);
+            if (c) { out[sx + x] = c | (t >> 9 & 0x30) | (t >> 8 & 0x80); if (full.on) dotS[sx + x] = (k & 0x7FF) << 6 | (r & 7) << 3 | (px & 7); }
         }
     } while (i && ++n < 80);
 }
 static void drawLine(int y)
 {
     u8 a[W], b[W], s[W]; int x, bg = vreg[7] & 63, st = vreg[12] & 8; u32 *out = &screen[y * W];
+    fullLine();
     if (!(vreg[1] & 0x40)) { for (x = 0; x < W; x++) out[x] = shade[0][bg]; return; }
     memset(s, 0, W); drawPlane(b, 1, y); drawPlane(a, 0, y); drawWindow(a, y); drawSprites_(s, y);
     for (x = 0; x < W; x++)
@@ -192,7 +201,11 @@ static void drawLine(int y)
             if (own && ((sp & 0x80) || (sp & 15) == 14)) m = 0;
             if (effect == 1) m = m ? 0 : 2; else if (effect == 2) m = 1;
         }
-        out[x] = shade[m][c & 63];
+        if (!full.on) out[x] = shade[m][c & 63];
+        else if (own) out[x] = fullDot(dotS[x] >> 6, dotS[x] & 63, c, m);
+        else if (pa && c == pa) out[x] = fullDot(dotA[x] >> 6, dotA[x] & 63, c, m);
+        else if (pb && c == pb) out[x] = fullDot(dotB[x] >> 6, dotB[x] & 63, c, m);
+        else out[x] = fullSky(bg, m);
     }
 }
 
@@ -283,7 +296,6 @@ static void interrupt(int level)
     AR[7] -= 4; wr32(AR[7], pc); AR[7] -= 2; wr16(AR[7], sr); pc = a; cyc += 44;
 }
 #define PARTS 12
-#define SPEED 900               /* work for the main processor in one line: about twice the console, so nothing slows down */
 static void consoleFrame(void)
 {
     static int zdebt; int part;
@@ -317,6 +329,9 @@ static void consoleFrame(void)
 }
 #ifdef TESTDLL
 #define API __declspec(dllexport)
+API void strict_(int n) { strict = n; }
+API void speed_(int n) { SPEED = n; }
+API int full_(const u8 *d, int n) { u8 *q = malloc(n); memcpy(q, d, n); return fullLoad(q, n); }
 API void load_(const u8 *d, int n) { rom = malloc(n); memcpy(rom, d, n); romSize = n; strict = 1; soundAt = 0; consoleStart(); }
 API int run(int p1, int p2) { pads[0] = p1; pads[1] = p2; consoleFrame(); return pcmN; }
 API void *picture_(void) { return screen; }

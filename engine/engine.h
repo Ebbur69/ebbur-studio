@@ -72,6 +72,7 @@ typedef struct {
     u8 speed;                   /* screen frames per animation frame */
     u8 start[AN_COUNT], len[AN_COUNT];
     u8 rot;                     /* first of the tilted walking frames (45, 90, 135 degrees), then the running ones, 0 = none */
+    u8 pad_[128 - 11 - 2 * AN_COUNT];    /* a size the processor finds its way in quickly */
 } SpriteDef;
 
 typedef struct { u8 act, arg, when, open; u16 time; u8 go, pace, shots, aim, spread, fast, falls; } BossStep;      /* when: 0 always, 1 over half health, 2 under half, 3 the player is near, 4 far away. open: it can be hurt. The rest is for B_OWN, speeds in sixteenths of a pixel */
@@ -100,6 +101,7 @@ typedef struct {
     u8 trick;                           /* how a platform moves, what an enemy or a machine does (gadgets.h) */
     u8 pickUp, brake, slow, roll;       /* a fast runner: gains, brakes, stops by itself, loses in a roll; 1/256 pixel per frame */
     u8 plan;                            /* a boss: 1 warns before it attacks, 2 takes its moves in any order */
+    u8 pad_[23];                        /* a size the processor finds its way in quickly */
 } ObjDef;
 
 typedef struct { u16 x, y; u8 obj, hidden; u16 text; } Place;     /* hidden: 1 until a rule shows it, 2 only by day, 4 only at night */
@@ -164,6 +166,7 @@ typedef struct {
     u8 light;                   /* adventure.h: 1 day and night, 2 always night, 3 always evening */
     u8 twist;                   /* its own rules: a number in g_twists, 255 = none */
     const Puzzle *puzzle;       /* only in puzzle levels */
+    u16 fall, fallAt, falls;    /* waterfalls behind it: the first pattern in g_tiles, its place in the level, patterns in each of 8 frames */
 } LevelDef;
 
 /* The own rules of a level (minigame.h). speed and jump: 256 = as always. on, off: abilities, F_ */

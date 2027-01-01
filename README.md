@@ -30,13 +30,13 @@ The editor with everything turned on (**Advanced**):
 
 ## What it does
 
-- **19 starting points:** platform, explorer (find abilities that open the way), knight (strike, dig and bounce), long arms (grab, climb and swing round stars), fast runner, run and gun, adventure, street brawler, one-on-one fighting, two kinds of space shooter, world map, two kinds of racing, sports, puzzle, a duel in falling gems against six rivals, a summer fair with six minigames and an empty project.
+- **20 starting points:** platform, explorer (find abilities that open the way), knight (strike, dig and bounce), long arms (grab, climb and swing round stars), fast runner, run and gun, adventure, street brawler, one-on-one fighting, two kinds of space shooter, world map, two kinds of racing, sports, puzzle, a duel in falling gems against six rivals, a gem garden, a summer fair with six minigames and an empty project.
 - **Level editor:** ready building blocks with slopes, loops, islands and tunnels. Shapes can be dragged, stretched, mirrored and moved after they are placed. Give the same shape another look with over 100 ground textures.
 - **Ready-made levels:** 29 layouts under "+ New" with ground, obstacles and a goal in place, in the look you choose. Everything can be changed afterwards.
 - **Things to place:** heroes, enemies, bosses, platforms, springs, cannons, doors, shops, things to collect and much more. Change how each one looks, moves and sounds.
 - **Several heroes:** let the player choose who to play as.
 - **Collecting:** make your own things to collect and decide what each one gives.
-- **Shapes and boss fights:** 31 ready shapes for fast levels, a workshop for your own, and boss fights you choose ready-made or build move by move, with a button to try them at once.
+- **Shapes and boss fights:** 40 ready shapes for fast levels, a workshop for your own, and boss fights you choose ready-made or build move by move, with a button to try them at once.
 - **Rules without code:** "when this happens, do that", for doors, messages, bosses and endings.
 - **Rooms and map:** join levels into one big world with a map that fills in as you explore.
 - **Adventure extras:** tools that open the way (axe, glove, raft), ledges to jump down, and day and night with creatures that only come out at night.
@@ -58,9 +58,9 @@ Everything else that is needed to build games is included.
 ## ROM or PC game
 
 - **Build ROM** makes a `.bin` file for emulators and flash cartridges.
-- **Save as PC game** makes one `.exe` that anyone with Windows can start. No emulator is needed. Esc opens a menu for picture size, full screen, sound and keys. Controllers work, and saved games are kept beside the program.
+- **Save as PC game** makes one `.exe` that anyone with Windows can start. No emulator is needed. It runs at the console's normal 60 pictures a second. You can choose to leave out the limits of the console, and to use full colours. Esc opens a menu for picture size, full screen, sound and keys. Controllers work, and saved games are kept beside the program.
 
-You may share or sell your game if the art and music in it allow that. Everything made for Ebbur Studio, and every ready-made pack, is listed under Credits with its licence. Give credit where the licence asks for it, and include the SGDK licence text. Steam needs your own developer account and a fee for each game. Windows may warn about a new program that isn't signed.
+You may share or sell your game if the art and music in it allow that. Include the SGDK licence text. Steam needs your own developer account and a fee for each game. Windows may warn about a new program that isn't signed.
 
 ## Two ways to work
 
@@ -125,52 +125,21 @@ Press **Play**, then **Test mode** (or Q). It shows hit boxes, solid parts, the 
 - **Mine:** draw or import something once, choose what it does, and keep it for all your games.
 - **Living backgrounds:** give a decoration a depth, and it moves with the background: birds, clouds, signs far away.
 - **Packs:** put your own things, blocks and backgrounds in one file with your name on it, and open packs made by others. The makers are named in the game's credits.
-- **Depth:** paint how fast each part of a background moves, and see it move while you paint.
+- **Depth:** paint how fast each part of a background moves, and see it move while you paint. Mark a waterfall, and its water falls.
 - **Size:** the meter at the bottom shows how much of the 4 MB your game uses, and what takes the room. Only what the game uses goes in.
 - **Levels from [LDtk](https://ldtk.io):** New level, then **Import from LDtk...**. Choose the `.ldtk` file together with its tile pictures.
 - **Code (optional):** the Code tab takes your own C code and ready-made `.c`, `.h` and `.s` files. You can also change the engine itself for one project, and restore the original at any time. SGDK resource files (`.res`) are not supported.
 
 Only import pictures, sounds and code that you are allowed to use.
 
+## Questions and bugs
+Open an [issue](https://github.com/Ebbur69/ebbur-studio/issues). Say what you did and what happened; a picture helps.
+
 ## Credits
 
 ### Graphics
 
-#### Original art by Ebbur69
-
-Nearly everything in the fast runner mode is original and made for Ebbur Studio by **Ebbur69**, partly with the help of AI picture tools:
-
-- The robot shark, the bull car, the bull calf and the missile
-- The heroes Pango the pangolin and Kiki the bird
-- The drill knight and his foes: the shield beetle, the hopping lamp and the Stove Baron, with their blocks
-- The bubble tank, neon signs, lamp post, eye plate, and the birds, bat, butterfly and fireflies in the sky
-- The robots, the bosses, the capsule and the birds it sets free
-- The gold rings, pods, springs, bumpers, signs, platforms and other machines
-- The nine worlds with their ground, loops, wall reliefs, plants and backgrounds: coast, neon city, grotto, works, sky, frost, hills, ruins and foundry
-- The zebra kicker, crystal crawler, cyclops walker, samurai mech, angler ship, imp watcher, crab sentinel and fly raider, and the night fox, bramble hound and fire stag
-- Eighteen more tile sets: meadow, ice, graveyard, jungle, canyon, lava, castle, temple, cave, space base, neon city, factory, village, dungeon, world map, race tracks and warehouse
-- Eighteen more backgrounds: chalk cliffs, fir ridges, chapel hill, northern lights, ringed planet, waterfall jungle, mesas, old giants, castle on the lake, power works, teal towers, specimen hall, reef, bridge at sunset, gable town, cypress swamp, crystal world and shop street
-
-You may use them in your own games.
-
-#### Free packs
-
-28 of the figures and things (such as the rabbit, the owl, the coin and the key) started from these packs and were then drawn anew by Ebbur69.
-The packs are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Thank you!
-
-| Pack | Artist | Licence |
-| --- | --- | --- |
-| [Gothicvania Church](https://opengameart.org/content/gothicvania-church-pack) | ansimuz (Luis Zuno) | CC0 1.0 |
-| [Gothicvania Patreon collection](https://opengameart.org/content/gothicvania-patreons-collection) | ansimuz (Luis Zuno) | CC0 1.0 |
-| [Gothicvania Swamp](https://opengameart.org/content/gotthicvania-swamp) | ansimuz (Luis Zuno) | CC0 1.0 |
-| [Sunny Land](https://opengameart.org/content/sunny-land-2d-pixel-art-pack) | ansimuz (Luis Zuno) | CC0 1.0 |
-| [SunnyLand Woods](https://opengameart.org/content/sunnyland-woods) | ansimuz (Luis Zuno) | CC0 1.0 |
-| [Top-down adventure assets](https://opengameart.org/content/top-down-adventure-assets) | ansimuz (Luis Zuno) | CC0 1.0 |
-| [Zelda-like tilesets and sprites](https://opengameart.org/content/zelda-like-tilesets-and-sprites) | ArMM1998 | CC0 1.0 |
-
-### Pictures made for Ebbur Studio
-
-The worlds, robots, bosses, heroes and many objects were drawn for this project, many of them with help from Google's image AI, and the robot shark and the bull car come from AI-made sheets.
+All figures, things, worlds, tile sets and backgrounds were drawn for Ebbur Studio by **Ebbur69**, many of them with the help of AI picture tools. You may use them in your own games.
 
 ### Sound
 
@@ -181,10 +150,7 @@ The worlds, robots, bosses, heroes and many objects were drawn for this project,
 - [SGDK](https://github.com/Stephane-D/SGDK) by Stephane Dallongeville and contributors (MIT): compiler and console library.
 - [Genesis Plus GX](https://github.com/ekeeke/Genesis-Plus-GX) by Charles MacDonald, Eke-Eke and contributors: the preview player. Not for commercial use. It is not part of the games you make.
 - [Sonic Physics Guide](https://info.sonicretro.org/Sonic_Physics_Guide) by the Sonic Retro contributors: the numbers behind fast running, slopes and loops. No text, pictures or code from it are included.
-- Ideas for the test mode: [sonic-gens-hud](https://github.com/flamewing/sonic-gens-hud) by Marzo Junior, the [TASVideos forum](https://tasvideos.org/Forum/Topics/8827), and the [overlay scripts](https://info.sonicretro.org/SPG:Overlay_Scripts) by LapperDev and MercurySilver. No code from them is included.
-- Ideas for level structure, parts and editor tools: the [Sonic Retro](https://info.sonicretro.org) hacking guide and level maps, [s2disasm](https://github.com/sonicretro/s2disasm) and [SonLVL](https://github.com/sonicretro/SonLVL). No code, art, music or levels from them are included.
-- [mdtools](https://github.com/sikthehedgehog/mdtools) by Javier Degirolmo: description of the `.tfi` instrument format. No code from it is included.
-- [LDtk](https://github.com/deepnight/ldtk) by Sébastien Bénard (MIT): its level files can be imported, and some editor tools were inspired by it. No code or art from it is included.
+- Thanks for ideas and descriptions: [sonic-gens-hud](https://github.com/flamewing/sonic-gens-hud), the [overlay scripts](https://info.sonicretro.org/SPG:Overlay_Scripts), the [TASVideos forum](https://tasvideos.org/Forum/Topics/8827), [Sonic Retro](https://info.sonicretro.org), [s2disasm](https://github.com/sonicretro/s2disasm), [SonLVL](https://github.com/sonicretro/SonLVL), [mdtools](https://github.com/sikthehedgehog/mdtools) and [LDtk](https://github.com/deepnight/ldtk). No code, art, music or levels from them are included.
 
 ## Licence
 

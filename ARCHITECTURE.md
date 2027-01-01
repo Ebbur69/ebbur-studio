@@ -27,7 +27,9 @@ Packs are JSON files; everything in one goes through `packs.clean()` (own code i
 - Tile types: `builder.TYPES` = `TT_*`. Animation tags: `builder.TAGS` = `AN_*` = `pixels.js`.
 
 ## PC game file
-`[pcplayer.exe with icon][ROM][title, 128 bytes UTF-8][flags u32][ROM size u32]["GMPC0001"]`. Saved games: `<name>.sav`, settings `<name>.cfg`, beside the program or in `%APPDATA%\<title>`.
+`[pcplayer.exe with icon][colours, only with flag 2][ROM][title, 128 bytes UTF-8][flags u32][ROM size u32]["GMPC0001"]`. Saved games: `<name>.sav`, settings `<name>.cfg`, beside the program or in `%APPDATA%\<title>`.
+Flags (`flags()` in `app/pcgame.py`, from the project's `settings.pcFree` and `settings.pcColors`): 1 = fast processor and no sprite limits, 2 = full colours, 4 = exactly like the console, 0 = made before there was a choice.
+Full colours: `app/fullcolor.py` notes each picture's own colours while the ROM is built (`builder.build(..., full=Full())`), and `pcplayer/full.h` uses them when drawing. The ROM is the same.
 `windows.h` and `core.h` never meet; `console.h` lies between them.
 
 ## Status display
@@ -63,6 +65,8 @@ All of it is off until an object asks for it.
 
 ## Redrawn pictures
 A background is 208 lines high and the last row of tiles is repeated down to line 256 (seen in tall levels and vertical shooters): keep that row calm.
+Waterfalls: a picture's `falls` are boxes `[x, y, width, height]`. `app/falls.py` makes eight frames of the water inside them (the picture itself is never changed), and `fallWater` in engine.c loads the next frame every fourth picture. `app/ui/falls.js` makes the same frames for the depth painter: change both.
+The title without a picture of its own shows a level's background with its strips: `g_levels[g_levelCount]` is an extra entry with that picture unswapped (`alike` would show when nothing is in front), moved down to the edge of the screen (`behind_title`).
 When a piece of scenery in the library is drawn anew, add its old tiles (marks from `renew.mark`) to `app/oldpieces.json.gz`: saved games then get the new one when they are opened.
 Rebuilt figures keep their id, group and speed. Ebbur69's own sheets are drawn larger than the old ones (rabbit 48x48), so the box is set anew: feet at the bottom of the picture,
 about the size it had, so games play much the same. Figures that share a level share colours (rabbit, skunk, heart; dragon, owl, boar, coin, gem, and the things: door, sign, crate, platforms, key, chest, cherry, acorn). The ids are the old names:
@@ -106,3 +110,9 @@ Saved games keep the pictures they were made with.
 ## Battle extras
 `battle` may hold `beside`, `rest`, `worn`, `shopHelp`, `gear` (`slot`: weapon, armour, charm) and `combos` (`who`: 2–3 creatures, `m`: move); a creature may be `hero`. Missing = off, as before. `engine/party.h` has the team, rest, wear and their save (`PARTY_AT` 2176, own checksum); `engine/together.h` the pages and combos.
 `maze.make()` returns one level per floor; `to` counts from the first of them and -2 is the level that leads there, renumbered by `ui/maze.js`. Doors, chests and guards are the maze's own copies of objects, so rules about the originals are not disturbed. An `enter` object with `flat` is drawn under everybody (trick 2).
+
+## Speed of the engine
+- `engine/pace.h` starts every turn of the main loop (`paceStart`). When the last picture took too long it takes two steps before the next one.
+- Assembler inside C that writes to memory must be `asm volatile`. Without it the compiler removes the block when nobody uses its results, and says nothing.
+- `updateActors` has short ways for what there is much of: things that wait to be taken, scattered coins, and blocks that wait for a hit. A new kind of behaviour for those must be added there too.
+- `swapPlayers` (two players share the player's code) is slow: test first whether the partner is near.

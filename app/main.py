@@ -19,6 +19,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import builder
+import fullcolor
 import blocks
 import library
 import layouts
@@ -233,10 +234,11 @@ def pc(q):
     """The game as a Windows program. The project is not stored inside: this file is meant for players."""
     os.makedirs(ROMS, exist_ok=True)
     with building:
-        info = builder.build(q["project"], None, "export.bin")
+        full = fullcolor.Full() if (q["project"].get("settings") or {}).get("pcColors") else None
+        info = builder.build(q["project"], None, "export.bin", full)
         out = os.path.join(ROMS, file_name(q["project"].get("title")) + ".exe")
         with open(info["path"], "rb") as f:
-            pcgame.save(q["project"], f.read(), os.path.join(ROOT, "tools", "pcplayer.exe"), out)
+            pcgame.save(q["project"], f.read(), os.path.join(ROOT, "tools", "pcplayer.exe"), out, full.block() if full else b"")
     info["path"], info["size"] = out, os.path.getsize(out)
     return info
 

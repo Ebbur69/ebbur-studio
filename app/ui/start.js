@@ -35,10 +35,9 @@ const alive = new EventSource("/alive?" + TOKEN);
 alive.onerror = () => { info.saveError = "Ebbur Studio is not running any more. Close this window and start it again."; drawStatus(); };
 startPage();
 
-async function showCredits() {                               // who made the art: the program's own first, then the free packs
+async function showCredits() {                               // who made the art
   await loadLibrary();
-  const c = LIB.credits, own = Object.keys(c).filter(k => /^(own|user)/.test(k)), row = k => h("p", {}, h("b", {}, c[k].title), h("div", {class: "dim"}, `${c[k].author} · ${c[k].license}`));
-  dialog("Credits", h("div", {style: "max-height:60vh;overflow:auto"}, P && gameCredits().length ? [h("h3", {}, "In this game"), gameCredits().map(creditLine)] : "", h("h3", {}, "Original art"), own.map(row),
-    h("p", {class: "dim"}, "The heroes, robots, bosses, rings, machines, worlds and backgrounds of the fast runner mode, partly made with AI picture tools."),
-    h("h3", {}, "Free packs"), Object.keys(c).filter(k => !own.includes(k)).map(row)), [["Close", null, "primary"]]);
+  const c = LIB.credits, row = k => h("p", {}, h("b", {}, c[k].title), h("div", {class: "dim"}, `${c[k].author} · ${c[k].license}`));
+  dialog("Credits", h("div", {style: "max-height:60vh;overflow:auto"}, P && gameCredits().length ? [h("h3", {}, "In this game"), gameCredits().map(creditLine)] : "", h("h3", {}, "In the library"), Object.keys(c).map(row),
+    h("p", {class: "dim"}, "Many of the pictures were made with the help of AI picture tools.")), [["Close", null, "primary"]]);
 }

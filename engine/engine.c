@@ -30,6 +30,8 @@ static u8 spotSaved(u8 i, u8 *shown);
 static void arriveSaved(void);
 static u8 flipped;                                             /* tricks.h: the switch blocks have changed places */
 static u8 doors[64], doorCount, plats[40], platCount;
+static Actor *doorAt[64];                       /* the same doors, and the room one can take at most round its corner, to pass by the far ones quickly */
+static s16 doorL, doorT, doorR, doorB;
 static u8 nearList[64], nearCount;
 static s16 checkX, checkY;
 static u8 nextState, nextLevel;             /* what happens after this frame */
@@ -139,6 +141,12 @@ static VDPSprite *sat;                          /* where the next sprite goes in
 /* the processor's own multiplication: the compiler calls a slow function for many of these */
 static inline u32 mulw(u16 a, u16 b) { u32 r = a; asm("mulu.w %1,%0" : "+d"(r) : "dm"(b) : "cc"); return r; }
 static inline s32 mulsw(s16 a, s16 b) { s32 r = a; asm("muls.w %1,%0" : "+d"(r) : "dm"(b) : "cc"); return r; }
+static inline s16 divsw(s32 a, s16 b) { asm("divs.w %1,%0" : "+d"(a) : "dm"(b) : "cc"); return a; }
+/* an actor's number: a division by 48, and dividing by three is a multiplication when nothing is left over */
+_Static_assert(sizeof(Actor) == 48 && sizeof(SpriteDef) == 128 && sizeof(ObjDef) == 64, "sizes the engine counts on");
+static inline u8 idx(const Actor *a) { return mulw((u16)((u16)(u32)a - (u16)(u32)actors) >> 4, 0xAAAB); }
+/* seen from the left or from above: is a place (1/256 pixel) at least from and less than from + size? */
+#define OUTSIDE(v, from, size) ((u32)((v) - (from)) >= (u32)(size))
 
 static void frame(void)
 {
@@ -285,7 +293,15 @@ static void drawCol(s16 cx)
     for (y = drawnRow; y < drawnRow + ROWS; ) {
         s16 end = min(drawnRow + ROWS, (y | 31) + 1);
         *((vu32 *)VDP_CTRL_PORT) = VDP_WRITE_VRAM_ADDR(VDP_BG_A + ((((y & 31) << 6) | (cx & 63)) << 1));
-        for (; y < end; y++) *((vu16 *)VDP_DATA_PORT) = cell(cx, y);
+        while (y < end) {                       /* two rows for each tile of the map */
+            const u16 *m;
+            if (y < 0 || (y & 1) || y + 1 >= end || y + 1 >= (s16)(lv->h << 1)) { *((vu16 *)VDP_DATA_PORT) = cell(cx, y++); continue; }
+            for (m = &lv->map[mulw(y >> 1, lv->w) + (cx >> 1)]; y + 1 < end && y + 1 < (s16)(lv->h << 1); y += 2, m += lv->w) {
+                const u16 *t = lv->meta[*m] + (cx & 1);
+                *((vu16 *)VDP_DATA_PORT) = t[0] + frontTile;
+                *((vu16 *)VDP_DATA_PORT) = t[2] + frontTile;
+            }
+        }
     }
     VDP_setAutoInc(2);
 }
@@ -303,6 +319,15 @@ static void drawRow(s16 cy)
     for (x = drawnCol; x < last; ) {
         s16 end = min(last, (x | 63) + 1);
         *((vu32 *)VDP_CTRL_PORT) = VDP_WRITE_VRAM_ADDR(VDP_BG_A + ((((y_ & 31) << 6) | (x & 63)) << 1));
+        if (row && x >= 0 && !(x & 1)) {        /* two for each tile of the map */
+            const u16 *m = row + (x >> 1);
+            s16 n = (min(end, w) - x) >> 1;
+            for (; n > 0; n--, x += 2) {
+                const u16 *t = &lv->meta[*m++][half];
+                *((vu16 *)VDP_DATA_PORT) = t[0] + frontTile;
+                *((vu16 *)VDP_DATA_PORT) = t[1] + frontTile;
+            }
+        }
         for (; x < end; x++)
             *((vu16 *)VDP_DATA_PORT) = row && x >= 0 && x < w ? lv->meta[row[x >> 1]][half | (x & 1)] + frontTile : 0;
     }
@@ -338,58 +363,106 @@ static void stream(void)
     while (drawnRow > r) { drawnRow--; drawRow(drawnRow); }
 }
 
-static u32 lineScroll[224];                     /* both planes, for every line of the screen */
+static u32 lineScroll[224];                     /* both planes, for every line of the screen: the 3D road */
+#define scrollA ((u32 *)lineScroll)             /* the strips keep the planes apart, one number for all of plane A */
+#define scrollB ((s16 *)lineScroll + 224)
+static u8 newA;                                 /* the lines of plane A must be written */
 static s16 stripAt[16];                         /* how far each strip has drifted, 1/16 pixel */
 
 #define RIPPLE 0,0,1,1,2,2,2,1, 1,0,0,-1,-1,-2,-2,-1, 0,1,1,2,1,1,0,-1, -2,-2,-2,-1,-1,0,0,0
 static const s16 ripples[40] = { RIPPLE, 0,0,1,1,2,2,2,1 };     /* the first eight again, to read eight at a time */
 static u16 rippleAt;
 
-static void setStrips(s16 by)
+/* Eight lines at a time. at: whole pixels in the upper word, what is left over in the lower. */
+static s16 *slant(s16 *p, s32 at, s32 step, u16 eights)
 {
-    u32 *p = lineScroll, v = 0, a = (u32)(u16)-camX << 16;
-    s16 line = 0;
+    u16 n = eights - 1, whole = at >> 16, part = at, up = step >> 16, bit = step;
+    #define L_ "move.w %2,(%0)+\n\tadd.w %5,%3\n\taddx.w %4,%2\n\t"
+    asm volatile("1:\n\t" L_ L_ L_ L_ L_ L_ L_ L_ "dbra %1,1b" : "+a"(p), "+d"(n), "+d"(whole), "+d"(part) : "d"(up), "d"(bit) : "cc", "memory");
+    return p;
+}
+static void ripple8(s16 *p, const s16 *r, s32 at, s32 step)
+{
+    u16 whole = at >> 16, part = at, up = step >> 16, bit = step, t;
+    #define R_ "move.w %3,%2\n\tsub.w (%1)+,%2\n\tmove.w %2,(%0)+\n\tadd.w %6,%4\n\taddx.w %5,%3\n\t"
+    asm volatile(R_ R_ R_ R_ R_ R_ R_ R_ : "+a"(p), "+a"(r), "=&d"(t), "+d"(whole), "+d"(part) : "d"(up), "d"(bit) : "cc", "memory");
+}
+
+/* the same number on n lines */
+static s16 *level(s16 *p, s16 v, s16 n)
+{
+    u32 two = (u32)(u16)v << 16 | (u16)v;
+    s16 k = (n >> 4) - 1;
+    if (k >= 0) asm volatile("1:\n\tmove.l %2,(%0)+\n\tmove.l %2,(%0)+\n\tmove.l %2,(%0)+\n\tmove.l %2,(%0)+\n\tmove.l %2,(%0)+\n\tmove.l %2,(%0)+\n\tmove.l %2,(%0)+\n\tmove.l %2,(%0)+\n\tdbra %1,1b"
+                    : "+a"(p), "+d"(k) : "d"(two) : "cc", "memory");
+    k = (n & 15) - 1;
+    if (k >= 0) asm volatile("1:\n\tmove.w %2,(%0)+\n\tdbra %1,1b" : "+a"(p), "+d"(k) : "d"(two) : "cc", "memory");
+    return p;
+}
+
+static __attribute__((noinline)) void fallWater(void)                     /* the next frame of the waterfalls in the background */
+{
+    static u8 t;
+    if (!(++t & 3))
+        DMA_queueDma(DMA_VRAM, (void *)(g_tiles + ((u32)(lv->fall + mulu(t >> 2 & 7, lv->falls)) << 3)), (mapTile + lv->fallAt) << 5, lv->falls << 4, 2);
+}
+
+static inline __attribute__((always_inline)) void setStrips(s16 by, s16 front)    /* in the loop itself: a call costs time every picture */
+{
+    s16 *p = scrollB, v = 0, line = 0;
     u8 i;
     for (i = 0; i < lv->stripCount; i++) {
         const Strip *t = &lv->strips[i];
         s16 end = min((s16)t->end - by + HUD_H, 224);
         stripAt[i] += t->drift;
-        v = a | (u16)-(s16)((muls(camX, t->speed) + stripAt[i]) >> 4);
+        v = -(s16)((mulsw(camX, t->speed) + stripAt[i]) >> 4);
         if (t->speed2 != t->speed || t->ripple) {               /* water and floors: every line has its own speed */
             s16 top = (i ? (s16)lv->strips[i - 1].end : 0) - by + HUD_H, high = max(end, (s16)t->end - by + HUD_H) - top;
-            s32 at = ((s32)muls(camX, t->speed) + stripAt[i]) << 4, step = 0;
+            s32 at = (mulsw(camX, t->speed) + stripAt[i]) << 4, step = 0;
             u8 wave = (u8)(line - top + (rippleAt >> 2));
             if (t->speed2 != t->speed && high > 0) {
-                step = divs(muls(camX, t->speed2 - t->speed), high) << 4;
+                step = divs(mulsw(camX, t->speed2 - t->speed), high) << 4;
                 if (line > top) at += step * (line - top);
             }
             at = -at << 8; step = -step << 8;                   /* whole pixels in the upper word */
             if (t->ripple) {
-                s16 *q = (s16 *)p, ax = a >> 16;
-                #define LINE *q++ = ax; *q++ = (s16)(at >> 16) - *r++; at += step;
-                #define CALM *q++ = ax; *q++ = x - *r++;
+                #define LINE *p++ = (s16)(at >> 16) - *r++; at += step;
+                #define CALM *p++ = x - *r++;
                 for (; line < end; wave += 8) {
                     const s16 *r = &ripples[wave & 31];
                     if (line + 8 > end) { while (line < end) { LINE line++; } break; }
                     line += 8;
-                    if (step) { LINE LINE LINE LINE LINE LINE LINE LINE }
+                    if (step) { ripple8(p, r, at, step); p += 8; at += step << 3; }
                     else { s16 x = at >> 16; CALM CALM CALM CALM CALM CALM CALM CALM }
                 }
-                p = (u32 *)q;
             }
-            else for (; line < end; line++, at += step) { *p++ = a; ((s16 *)p)[-1] = at >> 16; }
+            else {
+                s16 n = (s16)(end - line) >> 3;
+                if (n > 0) { p = slant(p, at, step, n); at += step * (n << 3); line += n << 3; }
+                for (; line < end; line++, at += step) *p++ = at >> 16;
+            }
             continue;
         }
-        for (; line + 8 <= end; line += 8) { *p++ = v; *p++ = v; *p++ = v; *p++ = v; *p++ = v; *p++ = v; *p++ = v; *p++ = v; }
-        for (; line < end; line++) *p++ = v;
+        if (line < end) { p = level(p, v, end - line); line = end; }
     }
-    for (; line < 224; line++) *p++ = v;
+    if (line < 224) level(p, v, 224 - line);
     rippleAt++;
-    DMA_queueDma(DMA_VRAM, lineScroll, VDP_HSCROLL_TABLE, 448, 2);
+    v = front;
+    if (newA || *(s16 *)scrollA != v) {
+        register u32 a0_ asm("d0") = (u32)(u16)v << 16 | (u16)v;
+        u32 *q = scrollA + 112;
+        u16 n = 448 / 28 - 1;
+        asm volatile("move.l %2,%%d2\n\tmove.l %2,%%d3\n\tmove.l %2,%%d4\n\tmove.l %2,%%d5\n\tmove.l %2,%%d6\n\tmove.l %2,%%d7\n"
+            "1:\tmovem.l %%d0/%%d2-%%d7,-(%0)\n\tdbra %1,1b" : "+a"(q), "+d"(n) : "d"(a0_) : "d2", "d3", "d4", "d5", "d6", "d7", "cc", "memory");
+        newA = 0;
+    }
+    DMA_queueDma(DMA_VRAM, scrollA, VDP_HSCROLL_TABLE, 224, 4);
+    DMA_queueDma(DMA_VRAM, scrollB, VDP_HSCROLL_TABLE + 2, 224, 4);
 }
 
 static void scrollMode(void)
 {
+    newA = 1;
     VDP_setScrollingMode(lv->stripCount || road ? HSCROLL_LINE : HSCROLL_PLANE, VSCROLL_PLANE);
 }
 
@@ -403,7 +476,8 @@ static void setScroll(void)
     if (lv->parallax == 3) by = camY;
     else if (CLEAR) by = 16 + (maxCamY <= 32 ? camY : (s16)divu((u32)camY << 5, maxCamY));     /* its top is at the top of the screen */
     else if (maxCamY) by = maxCamY <= 48 ? camY : (s16)divu((u32)camY * 48, maxCamY);
-    if (lv->stripCount) setStrips(by);
+    if (lv->falls) fallWater();
+    if (lv->stripCount) setStrips(by, -camX);
     else {
         VDP_setHorizontalScrollVSync(BG_A, -camX);
         VDP_setHorizontalScrollVSync(BG_B, -bx);
@@ -480,16 +554,18 @@ static void tryDoor(Actor *d)
 
 static u8 doorHit(Actor *a, const Rect16 *b, Rect16 *d)
 {
-    u8 i;
-    for (i = 0; i < doorCount; i++) {
-        Actor *o = &actors[doors[i]];
+    Actor **at = doorAt, **end = doorAt + doorCount;
+    s32 l = FX(b->l - doorR), r = FX(b->r - doorL + 1), top = FX(b->t - doorB), low = FX(b->b - doorT + 1);
+    while (at < end) {
+        Actor *o = *at++;
+        if (o->x < l || o->x >= r || o->y < top || o->y >= low) continue;
         if (!o->on || o->hidden || o->dying || o == a) continue;
         if (o->kind == K_GATE && a == &player && gateOpen(o)) continue;
         if (o->kind == K_SWAP && !o->act) continue;
         box(o, d);
         if (hit(b, d)) {
             bumped = o;
-            if (a == &player) { tryDoor(o); if (!o->on || (o->kind == K_BREAK && smash(o) == 2)) continue; }
+            if (a == &player) { tryDoor(o); end = doorAt + doorCount; if (!o->on || (o->kind == K_BREAK && smash(o) == 2)) continue; }
             return 1;
         }
     }
@@ -586,28 +662,34 @@ static u8 moveY(Actor *a, s16 v)
 }
 
 /* ------------------------------------------------------------ actors */
-static u8 awake[FIRST_SHOT];                    /* close enough to the picture to matter */
+static u8 awake[FIRST_SHOT] __attribute__((aligned(4)));                    /* close enough to the picture to matter */
 static u8 shotCount;
-static u8 wakeTurn, list[FIRST_SHOT], listed[FIRST_SHOT], listN;     /* the same as a short list */
+static u8 listed[FIRST_SHOT] __attribute__((aligned(4))), wakeTurn, list[FIRST_SHOT], listN;     /* the same as a short list */
 
 static void wake(u8 all)                        /* an eighth of the objects is looked at in each frame */
 {
+    const Actor *a;
     u8 i, step = all ? 1 : 8, now, news = all;
+    s32 fromX = FX(camX - 159), fromY = FX(camY - 159);
     if (lv->mode == MODE_SPORT && !all) return;     /* everyone on the field is always awake */
     wakeTurn = (wakeTurn + 1) & 7;
-    for (i = all ? 0 : wakeTurn; i < FIRST_SHOT; i += step) {
-        const Actor *a = &actors[i];
+    for (i = all ? 0 : wakeTurn, a = &actors[i]; i < FIRST_SHOT; i += step, a += step) {
         s16 x, y;
         if (!a->on) { if (awake[i]) { awake[i] = 0; news = 1; } continue; }
+        if (!OUTSIDE(a->x, fromX, FX(VIEW_W + 287)) && !OUTSIDE(a->y, fromY, FX(VIEW_H + 287)) && !road) {
+            if (!awake[i]) { awake[i] = 1; news = 1; }
+            continue;
+        }
         x = PX(a->x) - camX; y = PX(a->y) - camY;
-        if ((u16)(x + 159) < VIEW_W + 287 && (u16)(y + 159) < VIEW_H + 287 && !road) now = 1;
-        else if (road) { y = PX(player.y - a->y); now = !i || a->kind == K_CAR || (y > -100 && y < 1250); }
-        else now = !i || lv->mode == MODE_SPORT || (lv->scroll && (lv->mode == MODE_SHOOTUP ? y > -160 : x < VIEW_W + 128)) || (a->kind >= K_CAR && a->kind <= K_SPOT) || i == bossNo || i == partner
-            || (x > -160 && x < VIEW_W + 128 && y > -160 && y < VIEW_H + 128);
+        if (road) { y = PX(player.y - a->y); now = !i || a->kind == K_CAR || (y > -100 && y < 1250); }
+        else now = !i || lv->mode == MODE_SPORT || (lv->scroll && (lv->mode == MODE_SHOOTUP ? y > -160 : x < VIEW_W + 128)) || (a->kind >= K_CAR && a->kind <= K_SPOT) || i == bossNo || i == partner;
         if (now != awake[i]) { awake[i] = now; news = 1; }
     }
     if (news)
-        for (listN = i = 0; i < FIRST_SHOT; i++) if ((listed[i] = awake[i])) list[listN++] = i;
+        for (listN = i = 0; i < FIRST_SHOT; ) {
+            if (!(*(u32 *)&listed[i] = *(u32 *)&awake[i])) { i += 4; continue; }     /* four at a time where all sleep */
+            do if (awake[i]) list[listN++] = i; while (++i & 3);
+        }
 }
 
 static void initActor(Actor *a, u8 obj, s16 x, s16 y)
@@ -628,7 +710,7 @@ static void initActor(Actor *a, u8 obj, s16 x, s16 y)
     }
     count[obj]++;
     {
-        u8 i = a - actors;
+        u8 i = idx(a);
         if (i < FIRST_SHOT) { awake[i] = 1; if (!listed[i]) { listed[i] = 1; list[listN++] = i; } }
     }
 }
@@ -638,7 +720,11 @@ static u8 place(u8 obj, s16 x, s16 y)
     u8 i, k = g_objs[obj].kind;
     for (i = 1; i < FIRST_SHOT; i++) if (!actors[i].on) {
         initActor(&actors[i], obj, x, y);
-        if ((k == K_DOOR || k == K_BLOCK || k == K_BREAK || k == K_CRUSHER || k == K_GATE || k == K_SWAP) && doorCount < 64) doors[doorCount++] = i;
+        if ((k == K_DOOR || k == K_BLOCK || k == K_BREAK || k == K_CRUSHER || k == K_GATE || k == K_SWAP) && doorCount < 64) {
+            const SpriteDef *s = SPR(&actors[i]);
+            doorL = min(doorL, s->bx); doorR = max(doorR, s->bx + s->bw); doorT = min(doorT, s->by); doorB = max(doorB, s->by + s->bh);
+            doorAt[doorCount] = &actors[i]; doors[doorCount++] = i;
+        }
         if (k == K_SWAP) actors[i].act = flipped ^ (g_objs[obj].trick & 1) ^ 1;
         if (k == K_PLATFORM && platCount < 40) plats[platCount++] = i;
         return i;
@@ -656,14 +742,14 @@ Actor *spawn(u8 obj, s16 x, s16 y)
 
 void remove_actor(Actor *a)
 {
-    u8 i, n = a - actors;
+    u8 i, n = idx(a);
     if (!a->on) return;
     a->on = 0;
     if (a->kind == K_SHOT || a->kind >= K_ENEMYSHOT) return;
     if (a->spot != NONE8 && nextState == ST_PLAY && game.level < 64 && (!FOE(a) || (a->kind == K_BOSS && lv->roomX != NONE8))) taken[game.level][a->spot >> 3] |= 1 << (a->spot & 7);
     if (count[a->obj]) count[a->obj]--;
     if (a->kind == K_DOOR || a->kind == K_BLOCK || a->kind == K_BREAK || a->kind == K_CRUSHER || a->kind == K_GATE || a->kind == K_SWAP)
-        for (i = 0; i < doorCount; i++) if (doors[i] == n) { doors[i] = doors[--doorCount]; break; }
+        for (i = 0; i < doorCount; i++) if (doors[i] == n) { doors[i] = doors[--doorCount]; doorAt[i] = doorAt[doorCount]; break; }
     if (a->kind == K_PLATFORM)
         for (i = 0; i < platCount; i++) if (plats[i] == n) { plats[i] = plats[--platCount]; break; }
 }
@@ -1466,7 +1552,7 @@ static void platform(Actor *a, const ObjDef *d)
 {
     s16 off, r = d->range;
     if (d->flags & F_FALLS) {                   /* shakes, falls, and comes back later */
-        u8 n = a - actors;
+        u8 n = idx(a);
         if (!a->brain && ((player.ground && player.ride == n) || (partner && actors[partner].ground && actors[partner].ride == n))) { a->brain = 1; a->act = 0; }
         if (a->brain && a->brain < 30) { a->brain++; a->x += a->brain & 2 ? 256 : -256; if (a->brain == 30) a->vy = 0; return; }
         if (a->brain) {
@@ -1688,7 +1774,10 @@ static void roam(Actor *a, const ObjDef *d)    /* things to collect that do not 
 
 static void updateActors(void)
 {
-    u8 i, k;
+    /* what only waits to be taken, in levels seen from the side (1) and from above (2) */
+    static const u8 waits[K_FX + 1] = { [K_COLLECT] = 3, [K_DECOR] = 3, [K_KEY] = 3, [K_HEART] = 3, [K_LIFE] = 3, [K_WEAPON] = 3, [K_ITEM] = 2, [K_SIGN] = 2 };
+    u8 i, k, wait = lv->mode == MODE_PLATFORM ? 1 : lv->mode == MODE_TOPDOWN ? 2 : 0, mode = lv->mode, pulled = 0, look = 1;
+    s32 nearX = 0, nearY = 0;
     if (lv->mode == MODE_BRAWL && !duel) {      /* all beaten: show the way on */
         if (foesSeen) { foesWere = 1; if (goT) { goT = 0; hudDirty = 1; } }
         else if (foesWere) { foesWere = 0; goT = 160; }
@@ -1714,22 +1803,23 @@ static void updateActors(void)
         if (!i || i == partner) continue;
         a = &actors[i];
         if (!a->on || (a->hidden && (a->kind != K_BOSS || !a->brain))) continue;
+        if (waits[a->kind] & wait && !a->brain && !a->dying && !a->inv && !a->ice) {
+            if ((k ^ game.frames) & 1) { animate(a); if (SPR(a)->speed > 1) a->tick++; }      /* animated every second frame */
+            if (a->kind == K_DECOR) continue;
+            if (look) { nearX = FX(PX(player.x) - 72); nearY = FX(PX(player.y) - 72); pulled = OWNHAS(OP_MAGNET); look = 0; }
+            if (a->kind == K_COLLECT && (pulled || DEF(a)->damage)) roam(a, DEF(a));
+            if (OUTSIDE(a->x, nearX, FX(145)) || OUTSIDE(a->y, nearY, FX(145))) continue;
+            meet(a, DEF(a));
+            if (nextState != ST_PLAY) return;
+            look = 1;
+            continue;
+        }
+        look = 1;                               /* from here on something may move the player */
         if (pz && FOE_KIND(a->kind) && pz->flags & 72) { zRival(a); continue; }          /* the other side of a duel, or a helper */
         if (road) { roadActor(a, DEF(a)); if (nextState != ST_PLAY) return; continue; }
         if (a->ice && !a->dying) {
             if (a->inv) a->inv--;
             if (nearCount < 64) nearList[nearCount++] = i;
-            continue;
-        }
-        if (!a->brain && !a->dying && !a->inv && (lv->mode == MODE_TOPDOWN ? STILL(a->kind) || a->kind == K_ITEM || a->kind == K_SIGN
-                                                                         : STILL(a->kind) && lv->mode == MODE_PLATFORM)) {
-            if ((k ^ game.frames) & 1) { animate(a); if (SPR(a)->speed > 1) a->tick++; }      /* things that only wait: animated every second frame */
-            if (a->kind == K_DECOR) continue;
-            if (a->kind == K_COLLECT && (DEF(a)->damage || OWNHAS(OP_MAGNET))) roam(a, DEF(a));
-            x = PX(a->x) - PX(player.x); if ((u16)(x + 72) > 144) continue;
-            y = PX(a->y) - PX(player.y); if ((u16)(y + 72) > 144) continue;
-            meet(a, DEF(a));
-            if (nextState != ST_PLAY) return;
             continue;
         }
         if (a->brain == 1 && a->kind == K_COLLECT && lv->mode == MODE_PLATFORM) {      /* scattered coins: a short way of their own, they come many at a time */
@@ -1748,13 +1838,19 @@ static void updateActors(void)
         }
         x = PX(a->x) - camX; y = PX(a->y) - camY;
         if ((a->kind >= K_CAR && a->kind <= K_SPOT) || (a->kind == K_BOSS && a->brain)) ;        /* these never sleep */
-        else if (lv->mode == MODE_SHOOTUP) {
+        else if (mode == MODE_SHOOTUP) {
             if (y < -SPR(a)->h) continue;
             if (y > VIEW_H + 8 && lv->scroll) { if (a->kind != K_CHECK) remove_actor(a); continue; }
-        } else if (lv->mode == MODE_SHOOTER) {
+        } else if (mode == MODE_SHOOTER) {
             if (x > VIEW_W) continue;
             if (x < -48 && lv->scroll) { if (a->kind != K_CHECK) remove_actor(a); continue; }
         } else if (x < -96 || x > VIEW_W + 64 || y < -96 || y > VIEW_H + 64) continue;
+        if (a->kind == K_BREAK && mode == MODE_PLATFORM && !a->dying) {      /* a block that waits for a hit: there can be many */
+            if (a->inv) a->inv--;
+            if (nearCount < 64) nearList[nearCount++] = i;
+            animate(a);
+            continue;
+        }
         d = DEF(a);
         if (a->dying) {
             if (a->kind == K_BOSS && lv->mode != MODE_BRAWL) {
@@ -1771,6 +1867,7 @@ static void updateActors(void)
             continue;
         }
         if (a->inv) a->inv--;
+        if (a->kind == K_PLATFORM) { animate(a); continue; }
         if (FOE(a)) {
             if (duel && versus && i == duel) brawlPad(a, d); else if (lv->mode == MODE_BRAWL) { u8 two = partner && (i & 1) && !actors[partner].dying; if (two) swapPlayers(); enemyBrawl(a, d, i); if (two) swapPlayers(); if (x > -8 && x < VIEW_W - 24) foesSeen++; }
             else if (a->kind == K_BOSS) boss(a, d);
@@ -1819,7 +1916,7 @@ static void updateActors(void)
         } else if (a->kind == K_SPOT) {
             setAnim(a, a->act && SPR(a)->len[AN_ATTACK] ? AN_ATTACK : AN_STAND);
         } else if (a->kind == K_SPRING || a->kind == K_BUMPER || a->kind == K_CHECK) {
-            if (a->kind == K_SPRING && air.held == a - actors && SPR(a)->len[AN_CHARGE]) {
+            if (a->kind == K_SPRING && air.held == idx(a) && SPR(a)->len[AN_CHARGE]) {
                 a->anim = AN_CHARGE; a->frame = (air.heldT * SPR(a)->len[AN_CHARGE]) >> 8; a->tick = 0;
             } else setAnim(a, a->act && SPR(a)->len[AN_ATTACK] ? AN_ATTACK : AN_STAND);
             if (a->kind != K_CHECK && a->act) a->act--;
@@ -1956,7 +2053,7 @@ static s16 poolPlace(u8 sprite, const SpriteDef *s, u16 fr)
     }
     if (s->stream) spriteShown[sprite] = fr + 1;
     poolWork += s->ftiles;
-    DMA_queueDma(DMA_VRAM, (void *)(g_spriteTiles + ((u32)(spriteRom[sprite] + fr * s->ftiles) << 3)),
+    DMA_queueDma(DMA_VRAM, (void *)(g_spriteTiles + ((u32)(spriteRom[sprite] + mulw(fr, s->ftiles)) << 3)),
                  (poolTile + (at << 2)) << 5, s->ftiles << 4, 2);
     return at << 2;
 }
@@ -1973,31 +2070,37 @@ static u16 putSprite(u16 n, const Actor *a, const SpriteDef *s, s16 x, s16 y, u1
     } else if (s->stream) {
         if (spriteShown[sprite] != fr + 1) {
             spriteShown[sprite] = fr + 1;
-            DMA_queueDma(DMA_VRAM, (void *)(g_spriteTiles + ((u32)(spriteRom[sprite] + fr * s->ftiles) << 3)),
+            DMA_queueDma(DMA_VRAM, (void *)(g_spriteTiles + ((u32)(spriteRom[sprite] + mulw(fr, s->ftiles)) << 3)),
                          (attr & 0x7FF) << 5, s->ftiles << 4, 2);
         }
-    } else attr += fr * s->ftiles;
+    } else attr += mulw(fr, s->ftiles);
     if (flipH) attr |= TILE_ATTR_HFLIP_MASK;
     if (flipV) attr |= TILE_ATTR_VFLIP_MASK;
     x += 128; y += 128;
     if (w <= 32 && h <= 32) {
-        sat->y = y; sat->size_link = SPRITE_SIZE(w >> 3, h >> 3) << 8 | (n + 1);
-        sat->attribut = attr; sat->x = x;
-        sat++;
+        VDPSprite *p = sat++;
+        p->y = y; p->size_link = SPRITE_SIZE(w >> 3, h >> 3) << 8 | (n + 1);
+        p->attribut = attr; p->x = x;
         return n + 1;
     }
-    for (px = 0; px < w; px += 32) {
-        u8 pw = min(32, w - px);
-        s16 sx = x + (flipH ? w - px - pw : px);
-        for (py = 0; py < h; py += 32) {
-            u8 ph = min(32, h - py);
-            if (sx > 128 - pw && sx < VIEW_W + 128 && n < 80) {
-                sat->y = y + (flipV ? h - py - ph : py); sat->size_link = SPRITE_SIZE(pw >> 3, ph >> 3) << 8 | (n + 1);
-                sat->attribut = attr; sat->x = sx;
-                sat++; n++;
+    {
+        VDPSprite *p = sat;
+        for (px = 0; px < w; px += 32) {
+            u8 pw = min(32, w - px), wide = pw >> 3;
+            s16 sx = x + (flipH ? w - px - pw : px);
+            u8 seen = sx > 128 - pw && sx < VIEW_W + 128;
+            if (!seen) { attr += mulw(wide, h >> 3); continue; }
+            for (py = 0; py < h; py += 32) {
+                u8 ph = min(32, h - py), high = ph >> 3;
+                if (n < 80) {
+                    p->y = y + (flipV ? h - py - ph : py); p->size_link = ((wide - 1) << 2 | (high - 1)) << 8 | (n + 1);
+                    p->attribut = attr; p->x = sx;
+                    p++; n++;
+                }
+                attr += high == 4 ? wide << 2 : (u16)mulw(wide, high);
             }
-            attr += (u16)(pw * ph) >> 6;
         }
+        sat = p;
     }
     return n;
 }
@@ -2005,10 +2108,34 @@ static u16 putSprite(u16 n, const Actor *a, const SpriteDef *s, s16 x, s16 y, u1
 #include "deep.h"
 #include "puzzle.h"
 
+/* The lowest on the screen first, those on the same line as they came. They hardly change places from one frame to the next,
+   so the order of the last frame is where the sorting starts. */
+static u16 sortByFoot(Actor **order, u16 total)
+{
+    static u8 last[MAX_ACTORS], lastN;          /* who stood where */
+    static u32 key[MAX_ACTORS];                 /* by actor: how high up, and the place it came in. 0 = not here */
+    static u32 sorted[MAX_ACTORS];
+    static Actor *who[MAX_ACTORS];
+    u16 i, k, n = 0;
+    for (i = 0; i < total; i++) {
+        Actor *a = order[i];
+        s16 y = a->kind == K_ENTER && DEF(a)->trick == 2 ? -32000 : footY(a);
+        key[idx(a)] = (u32)(u16)(32767 - y) << 16 | (i + 1);
+    }
+    #define SORTIN(a, at) { u32 v = key[at]; key[at] = 0; for (k = n; k && sorted[k - 1] > v; k--) { sorted[k] = sorted[k - 1]; who[k] = who[k - 1]; } sorted[k] = v; who[k] = a; n++; }
+    for (i = 0; i < lastN; i++) if (key[last[i]]) SORTIN(&actors[last[i]], last[i])
+    if (n < total) for (i = 0; i < total; i++) { u8 at = idx(order[i]); if (key[at]) SORTIN(order[i], at) }
+    for (i = 0; i < n; i++) { order[i] = who[i]; last[i] = idx(who[i]); }
+    lastN = n;
+    return n;
+}
+
 static void drawSprites(void)
 {
     static Actor *order[MAX_ACTORS];            /* who is in front */
     u16 i, k, n = 0, total = 0, back = 0, backEnd = 0, top = 0;
+    s32 fromX, fromY;
+    u8 cull, plat = lv->mode == MODE_PLATFORM;
     camY += shakeY;
     deepT++;
     if (CLEAR) n = ownHudSprites();
@@ -2026,31 +2153,26 @@ static void drawSprites(void)
     }
     if (ices[0]) n = drawIce(n);
     if (pz) n = puzzleSprites(n);
+    cull = plat || lv->mode == MODE_TOPDOWN;
+    fromX = FX(camX - 95); fromY = FX(camY - 95);
     for (i = 0; i < listN; i++) {
         Actor *a = &actors[list[i]];
+        if (cull && (OUTSIDE(a->x, fromX, FX(VIEW_W + 95)) || (!a->z && OUTSIDE(a->y, fromY, FX(VIEW_H + 95 + 32))))) continue;    /* fewer to sort and to draw */
         if (road && a != &player) {
             s16 y = (player.y - a->y) >> 8;
             if (y < -20 || y > 1230) continue;
         }
-        if (lv->mode == MODE_TOPDOWN && ((u16)(PX(a->x) - camX + 95) >= VIEW_W + 95 || (u16)(PX(a->y) - camY + 95) >= VIEW_H + 95 + 32)) continue;    /* fewer to sort */
         if (a->on && !a->hidden && a->kind != K_SPOT && !(a->kind == K_DECOR && a->wave) && !(a->kind == K_SWAP && !a->act && !SPR(a)->len[AN_DOWN])) order[total++] = a;
     }
     for (i = shotCount ? FIRST_SHOT : MAX_ACTORS; i < MAX_ACTORS; i++) if (actors[i].on) order[total++] = &actors[i];
     if (lv->mode == MODE_BRAWL || lv->mode == MODE_SPORT || lv->mode == MODE_TOPDOWN || road) {
-        static s16 foot[MAX_ACTORS];
-        for (i = 0; i < total; i++) foot[i] = order[i]->kind == K_ENTER && DEF(order[i])->trick == 2 ? -32000 : footY(order[i]);
-        for (i = 1; i < total; i++) {
-            Actor *v = order[i];
-            s16 y = foot[i];
-            for (k = i; k && foot[k - 1] < y; k--) { order[k] = order[k - 1]; foot[k] = foot[k - 1]; }
-            order[k] = v; foot[k] = y;
-        }
+        total = sortByFoot(order, total);
     }
     if (hasBlocks) for (i = 0; i < FIRST_SHOT; i++) if (actors[i].on && actors[i].kind == K_SPOT) order[total++] = &actors[i];
     slotNow++;
     sat = &vdpSpriteCache[n];
     if (pocket && lv->mode == MODE_PLATFORM) n = drawPocket(n);
-    if (lv->mode == MODE_PLATFORM) { n = drawArms(n, &player, &air, 0); if (partner) n = drawArms(n, &actors[partner], &other.air, 0); }
+    if (plat) { if (air.arm.st) n = drawArms(n, &player, &air, 0); if (partner && other.air.arm.st) n = drawArms(n, &actors[partner], &other.air, 0); }
     if (air.carry) for (k = 1; k < total; k++) if (order[k] == &actors[air.carry]) {      /* in front of the one who carries it */
         for (; k; k--) order[k] = order[k - 1];
         order[0] = &actors[air.carry];
@@ -2069,11 +2191,12 @@ static void drawSprites(void)
         if (a->z) y = PX(a->y - a->z) - camY;
         if (road) { x = (VIEW_W - SPR(a)->w) >> 1; y = HORIZON + CAR_LINE - HUD_H - SPR(a)->h; }
         if (y <= -96 || y >= VIEW_H) continue;
-        if (a->dying && lv->mode == MODE_BRAWL && a->dying < 24 && (a->dying & 4)) continue;
+        if (a->dying && a->dying < 24 && lv->mode == MODE_BRAWL && (a->dying & 4)) continue;
         if (a->inv && !a->dying && (a->inv & 4)) continue;
         s = SPR(a);
-        flipV = a->dying && lv->mode == MODE_PLATFORM && a->sprite != g_cfg.boom && !s->len[AN_HURT]; flipH = a->left;
+        flipV = a->dying && plat && a->sprite != g_cfg.boom && !s->len[AN_HURT]; flipH = a->left;
         fr = a->kind == K_DECOR && s->stream ? decorFrame(a, s) : s->start[a->anim] + a->frame;
+        if (cull && a != &player && !FOE(a) && !(partner && a == &actors[partner])) { n = putSprite(n, a, s, x, y + HUD_H, fr, flipH, flipV); continue; }      /* nothing more to it */
         if (a == &player && s->rot && (a->anim == AN_WALK || a->anim == AN_RUN) && ang) {      /* tilted on hills and in loops */
             u8 o = ((u8)(ang + 16) >> 5) & 7;
             if (flipH) o = (8 - o) & 7;
@@ -2084,8 +2207,8 @@ static void drawSprites(void)
         if (a == &player && air.arm.st) fr = armFrame(s, &air, fr, &flipH, &flipV);
         else if (partner && a == &actors[partner] && other.air.arm.st) fr = armFrame(s, &other.air, fr, &flipH, &flipV);
         n = putSprite(n, a, s, x, y + HUD_H, fr, flipH, flipV);
-        if (lv->mode == MODE_PLATFORM && a == &player) n = drawArms(n, a, &air, 1);
-        else if (lv->mode == MODE_PLATFORM && partner && a == &actors[partner]) n = drawArms(n, a, &other.air, 1);
+        if (plat && a == &player) { if (air.arm.st) n = drawArms(n, a, &air, 1); }
+        else if (plat && partner && other.air.arm.st && a == &actors[partner]) n = drawArms(n, a, &other.air, 1);
         if (a == &player && air.mount) n = drawRider(n, a, &air, x, y);
         if (a == &player && gear >> X_RAFT & 1) n = drawRaft(n, x, y);
         else if (partner && a == &actors[partner] && other.air.mount) n = drawRider(n, a, &other.air, x, y);
@@ -2219,6 +2342,7 @@ static u8 isHero(u8 obj)
 
 #include "minigame.h"
 #include "puzzles.h"
+#include "pace.h"
 
 static void loadLevel(u8 n)
 {
@@ -2234,6 +2358,7 @@ static void loadLevel(u8 n)
     memset(ruleDone, 0, sizeof(ruleDone)); memset(called, 0, sizeof(called));
     memset(ruleGoneSeen, 0, sizeof(ruleGoneSeen));
     doorCount = platCount = nearCount = flipped = 0;
+    doorL = doorT = doorR = doorB = 0;
     numbersLevel(byDoor || (INROOM(n) && (inRooms || byRoom)));
     if (!byDoor && !(INROOM(n) && (inRooms || byRoom))) game.keys = 0;
     if (!byDoor && !INROOM(n) && n < 64) memset(taken[n], 0, 13);
@@ -2448,8 +2573,9 @@ static u8 playLevel(u8 n)
     if (n < 64) been[n >> 3] |= 1 << (n & 7);
     on_level_start(n);
     }
+    paired = 0; paceVb = mulw(vtimer, LINES);
     while (nextState == ST_PLAY) {
-        frame();
+        paceStart();
         if (road) {
             static u32 shown;
             if (hudDirty) drawHud();            /* while the sky is drawn */
@@ -2534,6 +2660,7 @@ static u8 playLevel(u8 n)
         pollRules();
         on_frame();
         if (!player.dying || lv->mode == MODE_SHOOTER || lv->mode == MODE_SHOOTUP) moveCamera(0);
+        if (NOPICTURE) continue;
         stream();
         setScroll();
         drawSprites();
@@ -2546,6 +2673,8 @@ static u8 playLevel(u8 n)
     roadOff();
     return nextState;
 }
+
+static __attribute__((noinline)) void titleStrips(void) { setStrips(HUD_H, 0); }
 
 static u8 titleScreen(void)              /* 1 = go on with the saved game, 2 = show the title again */
 {
@@ -2573,6 +2702,7 @@ static u8 titleScreen(void)              /* 1 = go on with the saved game, 2 = s
     VDP_setTextPlane(BG_A);
     VDP_drawText(g_cfg.author, (40 - min(textLen(g_cfg.author), 40)) >> 1, 13);
     windowRows(0);
+    if (!pic && lv->stripCount) { VDP_setVerticalScroll(BG_B, 0); newA = 1; VDP_setScrollingMode(HSCROLL_LINE, VSCROLL_PLANE); titleStrips(); }
     fadeIn();
     for (;;) {
         const TitleRow *list[8], *r;
@@ -2588,7 +2718,9 @@ static u8 titleScreen(void)              /* 1 = go on with the saved game, 2 = s
             else if ((n & 63) == 40) VDP_clearTileMapRect(BG_A, 13, 20, 13, 1);
             n++;
             if (pic) drift(pic, g_cfg.titleMove, n);
+            else if (lv->stripCount) { camX = (camX + 2) & 8191; titleStrips(); }      /* 8192 / 16 is the width of the picture */
             else if (lv->parallax != 0) VDP_setHorizontalScroll(BG_B, -(s16)(n >> 1));
+            if (!pic && lv->falls) fallWater();
             frame();
             if ((joyNew & BUTTON_DOWN) && at + 1 < count_) { at++; play_sound(g_cfg.sndSelect); }
             if ((joyNew & BUTTON_UP) && at) { at--; play_sound(g_cfg.sndSelect); }
@@ -2596,6 +2728,8 @@ static u8 titleScreen(void)              /* 1 = go on with the saved game, 2 = s
         }
         play_sound(g_cfg.sndSelect);
         fadeOut();
+        camX = 0;
+        VDP_setScrollingMode(HSCROLL_PLANE, VSCROLL_PLANE);
         VDP_clearPlane(BG_A, TRUE);
         if (pic) dry();
         r = list[at];

@@ -27,16 +27,41 @@ static u8 solidPix(s16 x, s16 y)
     return (g_shapes[lv->metaShape[m]][y & 15] >> (15 - (x & 15))) & 1;
 }
 
+/* the same, for many pixels close to each other: the tile is only looked up when it is a new one */
+static s16 probeX, probeY;
+static const u16 *probeShape;
+static u8 probe(s16 x, s16 y)
+{
+    static const u16 empty[16], full[16] = { 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535, 65535 };
+    s16 tx = x >> 4, ty = y >> 4;
+    if (tx != probeX || ty != probeY || !probeShape) {
+        probeX = tx; probeY = ty; probeShape = empty;
+        if (tx < 0 || tx >= (s16)lv->w) probeShape = full;
+        else if (ty >= 0 && ty < (s16)lv->h) {
+            u16 m = lv->map[mulw(ty, lv->w) + tx];
+            switch (lv->metaType[m]) {
+            case TT_SOLID: case TT_ICE: case TT_BOOST: probeShape = full; break;
+            case TT_ONEWAY: if (oneWay) probeShape = full; break;
+            case TT_LOOPL: if (side || bothSides) probeShape = g_shapes[lv->metaShape[m]]; break;
+            case TT_LOOPR: if (!side || bothSides) probeShape = g_shapes[lv->metaShape[m]]; break;
+            case TT_SLOPE: probeShape = g_shapes[lv->metaShape[m]]; break;
+            }
+        }
+    }
+    return probeShape == full || (probeShape != empty && (probeShape[y & 15] >> (15 - (x & 15))) & 1);
+}
+
 /* distance from a foot to the surface; negative = inside it; 99 = nothing there */
 static s16 sense(s16 x, s16 y, u8 mode, s16 reach, u8 *angle)
 {
     s16 dx = DX[mode], dy = DY[mode], d = 0;
     u16 m;
     u8 a = mode << 6;
-    if (solidPix(x, y)) {
-        while (d > -16 && solidPix(x - dx, y - dy)) { x -= dx; y -= dy; d--; }
+    probeShape = NULL;
+    if (probe(x, y)) {
+        while (d > -16 && probe(x - dx, y - dy)) { x -= dx; y -= dy; d--; }
     } else {
-        do { x += dx; y += dy; if (++d > reach) return 99; } while (!solidPix(x, y));
+        do { x += dx; y += dy; if (++d > reach) return 99; } while (!probe(x, y));
     }
     if ((x >> 4) >= 0 && (x >> 4) < (s16)lv->w && (y >> 4) >= 0 && (y >> 4) < (s16)lv->h) {
         m = lv->map[mulw(y >> 4, lv->w) + (x >> 4)];
@@ -345,7 +370,7 @@ static void playerMomentum(const ObjDef *d)
             if (over) {
                 player.y = FX(r.t - s->bh - s->by);
                 if (!player.ground) { gsp = player.vx; rolling = (joy & BUTTON_DOWN) && abs(gsp) > 200; airJumps = 1; locked = 0; }
-                player.ground = 1; player.ride = o - actors; ang = 0; player.vy = 0;
+                player.ground = 1; player.ride = idx(o); ang = 0; player.vy = 0;
             } else if (PX(oldY) + s->by > r.b - 4 && player.vy < 0) { player.y = FX(r.b + 1 - s->by); player.vy = 0; }
             else {
                 s16 to = b.l + b.r < r.l + r.r ? 1 : -1;

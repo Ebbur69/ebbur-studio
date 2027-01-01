@@ -28,7 +28,7 @@ static void lootLeave(void)
     loot.slot = NONE8; loot.n = (game.coins + 3) >> 2;
     for (o = 0; o < g_objCount && (g_objs[o].kind != K_COLLECT || (g_objs[o].flags & C_OWN)); o++);
     if (!loot.n || o == g_objCount || !(c = spawn(o, loot.x - 8, loot.y - 24))) return;
-    loot.slot = c - actors;
+    loot.slot = idx(c);
     game.coins -= loot.n; hudDirty = 1;
 }
 

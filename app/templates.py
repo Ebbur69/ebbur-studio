@@ -530,9 +530,9 @@ def fast():
     sett.update(coinLives=True, chain=True, endBonus=True, coinName="RINGS", twoPlayers=True, follow=True, partner=kiki)
     heights, temple, night = two_roads(k)
     return finish(k, "Pango Dash", [
-        level(k, "Palm Coast", "platformer", 0, one, "coast"),
+        level(k, "Palm Coast", "platformer", 0, one, "bay"),
         level(k, "Neon Harbour", "platformer", 6, two, "neon"),
-        level(k, "Ring Road", "race", 5, road, "coast", need=25, parallax="fixed", camera="3d", road="beach", hills="small", bonus=True),
+        level(k, "Ring Road", "race", 5, road, "bay", need=25, parallax="fixed", camera="3d", road="beach", hills="small", bonus=True),
         heights,
         level(k, "Glow Caverns", "platformer", 8, cave, "grotto"),
         temple,

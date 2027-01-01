@@ -34,7 +34,7 @@ static void launch(Actor *a, s16 vx, s16 vy)
 static void hold(Actor *a)
 {
     if (air.mount) getOff(0);
-    air.held = a - actors;
+    air.held = idx(a);
     player.vx = player.vy = 0; player.ground = 0; player.ride = NONE8; player.stun = 0;
     gsp = seenVx = seenVy = 0; rolling = spin = 0; ang = 0; climbing = 0; coyote = 0; air.hook = 0;
     fire(T_TOUCH, a->obj);
@@ -220,7 +220,7 @@ static void gadgetTouch(Actor *a, const ObjDef *d, const Rect16 *pb, const Rect1
     case K_TUBE:
         if (air.held || a->act) return;
         memset(air.seen, 0, sizeof(air.seen));
-        air.seen[(a - actors) >> 3] |= 1 << ((a - actors) & 7);
+        air.seen[idx(a) >> 3] |= 1 << (idx(a) & 7);
         if (!tubeNext(a)) return;
         {
             u8 to;
@@ -321,7 +321,11 @@ static void crusher(Actor *a, const ObjDef *d)
         if (off <= 0) { a->x = FX(a->homeX); a->y = FX(a->homeY); a->brain = 0; a->timer = d->rate; }
     }
     squeeze(a, vx, vy);
-    if (partner) { swapPlayers(); squeeze(a, vx, vy); swapPlayers(); }
+    if (partner) {
+        Rect16 c, p;
+        box(a, &c); box(&actors[partner], &p);
+        if (hit(&c, &p)) { swapPlayers(); squeeze(a, vx, vy); swapPlayers(); }
+    }
 }
 
 static void trap(Actor *a, const ObjDef *d)
@@ -378,7 +382,7 @@ static void gadgetStep(Actor *a, const ObjDef *d)
         break;
     case K_BAR:
         if (d->range) {
-            u8 me = a - actors, on = air.held == me || (partner && other.air.held == me);
+            u8 me = idx(a), on = air.held == me || (partner && other.air.held == me);
             s16 *v = d->flags & F_VERTICAL ? &a->vy : &a->vx;
             s16 off = d->flags & F_VERTICAL ? PX(a->y) - a->homeY : PX(a->x) - a->homeX, want = 0;
             if (d->speed < 0) off = -off;
@@ -409,7 +413,7 @@ static u8 ridden(const Actor *a);
 /* A rope bridge: planks of the same kind side by side. They hang deepest under the rider. */
 static s16 bridgeSag(Actor *a, s16 deep)
 {
-    u8 n = a - actors + 1, i, more;
+    u8 n = idx(a) + 1, i, more;
     s16 w = SPR(a)->bw, x = a->homeX, t;
     if (ridden(a)) {
         if (air.br != n) {
@@ -435,7 +439,7 @@ static s16 bridgeSag(Actor *a, s16 deep)
 }
 static u8 ridden(const Actor *a)
 {
-    u8 n = a - actors;
+    u8 n = idx(a);
     return (player.ground && player.ride == n) || (partner && actors[partner].ground && actors[partner].ride == n);
 }
 
@@ -449,6 +453,7 @@ static void platformTrick(Actor *a, const ObjDef *d)
     case G_SWING:
     case G_CIRCLE:
         a->timer += d->jump;
+        if (!awake[idx(a)] && ((u16)(a->homeX - camX + r + 200) > VIEW_W + 400 + (r << 1) || (u16)(a->homeY - camY + (r << 1) + 200) > VIEW_H + 400 + (r << 2))) return;   /* no part of its way can be seen */
         at = (u16)a->timer >> 6;
         if (d->trick == G_SWING) {
             at = (u16)((sinFix16(at) * 170) >> 6) & 1023;
@@ -693,7 +698,7 @@ static u16 drawChains(u16 n)
         if (d->trick != G_SWING || a->hidden || !awake[plats[i]]) continue;
         x = a->homeX + (SPR(a)->w >> 1); y = a->homeY - (s16)d->range;
         dx = midX(a) - x; dy = PX(a->y) - y;
-        for (k = 0; k < 6; k++) n = dot(n, x + divs(dx * k, 6), y + divs(dy * k, 6));
+        for (k = 0; k < 6; k++) n = dot(n, x + divsw(mulsw(dx, k), 6), y + divsw(mulsw(dy, k), 6));
     }
     return n;
 }

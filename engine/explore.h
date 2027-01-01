@@ -146,7 +146,7 @@ static u8 shotMeets(const Actor *a, Actor *t)   /* 1 = something else than damag
         actors[ices[0]].ice = 0;
         for (i = 0; i < ICES - 1; i++) ices[i] = ices[i + 1];
     }
-    ices[i] = t - actors;
+    ices[i] = idx(t);
     t->ice = 250; t->vx = t->vy = 0;
     play_sound(g_cfg.sndHit);
     return 1;

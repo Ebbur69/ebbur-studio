@@ -4,6 +4,7 @@ import os
 import shutil
 import struct
 
+import fullcolor
 from builder import BuildError
 
 MAGIC = b"GMPC0001"
@@ -50,8 +51,14 @@ def _set_icon(path, picture):
         k.EndUpdateResourceW(job, 0 if ok else 1)
 
 
-def save(project, rom, player, out):
-    """Writes the program `out` from the finished ROM (bytes)."""
+def flags(project):
+    """What the maker chose under "Save as PC game". Projects from before that have no choice: 0."""
+    st = project.get("settings") or {}
+    return ({True: fullcolor.LIMITS, False: fullcolor.STRICT}.get(st.get("pcFree"), 0)) | (fullcolor.COLORS if st.get("pcColors") else 0)
+
+
+def save(project, rom, player, out, colors=b""):
+    """Writes the program `out` from the finished ROM (bytes). colors: Full.block(), when the game has full colours."""
     if not os.path.exists(player):
         raise BuildError("The file tools/pcplayer.exe is missing, so a PC game can't be made. Get Ebbur Studio again to bring it back.")
     title = (project.get("title") or "Game").encode("utf-8")[:120].decode("utf-8", "ignore").encode("utf-8")
@@ -62,7 +69,7 @@ def save(project, rom, player, out):
         if picture:
             _set_icon(new, picture)
         with open(new, "ab") as f:
-            f.write(rom + title.ljust(128, b"\0") + struct.pack("<II", 0, len(rom)) + MAGIC)
+            f.write(colors + rom + title.ljust(128, b"\0") + struct.pack("<II", flags(project), len(rom)) + MAGIC)
         os.replace(new, out)
     except PermissionError:
         raise BuildError("The PC game could not be written. If the game is running, close it and try again.")

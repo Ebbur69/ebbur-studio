@@ -66,7 +66,7 @@ static void carryButton(void)                   /* B picks up, throws, or with d
         box(a, &b); box(&player, &p);
         p.l -= 7; p.r += 7; p.b += 3;
         if (!hit(&b, &p)) continue;
-        air.carry = a - actors;
+        air.carry = idx(a);
         a->brain = C_HELD; a->vx = a->vy = 0; a->act = 0;
         joyNew &= ~BUTTON_B;
         play_sound(DEF(a)->sound != NONE8 ? DEF(a)->sound : g_cfg.sndSelect);
@@ -108,7 +108,7 @@ static u8 carryHits(Actor *a, const ObjDef *d)  /* 1 = it hit somebody */
 
 static void carryStep(Actor *a, const ObjDef *d)
 {
-    u8 me = a - actors, wall;
+    u8 me = idx(a), wall;
     if (a->brain == C_HELD) {                   /* over the head */
         Actor *who = air.carry == me ? &player : partner && other.air.carry == me ? &actors[partner] : NULL;
         if (!who) { a->brain = C_THROWN; a->vx = a->vy = 0; return; }
@@ -183,7 +183,7 @@ static void mountTouch(Actor *a, const Rect16 *pb, const Rect16 *ab)
     if (air.mount || air.mountT || air.ball || air.blimp || air.held || climbing || player.ground || player.vy <= 0 || pb->b > ab->b - 4) return;
     if (a->brain && a->timer > 200) return;
     dropCarried();
-    air.mount = a - actors;
+    air.mount = idx(a);
     air.spinJ = air.hook = 0;
     a->hidden = 1; a->brain = 0;
     player.x = a->x; player.y = a->y; player.left = a->left;

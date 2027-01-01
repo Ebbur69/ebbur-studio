@@ -152,7 +152,7 @@ static void boss(Actor *a, const ObjDef *d)
     if (!a->brain) {                            /* waits until it is seen */
         s16 x = midX(a) - camX;
         if (x < 0 || x > VIEW_W) return;
-        a->brain = 1; bossNo = a - actors; hudDirty = 1; labels = 0;
+        a->brain = 1; bossNo = idx(a); hudDirty = 1; labels = 0;
         a->timer = 30; a->wave = n - 1; a->near2 = 0; begin = 0;
         if (lv->mode == MODE_PLATFORM && !lv->camera) maxCamX = clamp(midX(a) - VIEW_W / 2 + 32, camX, maxCamX);
         fire(T_TOUCH, a->obj);
@@ -337,7 +337,7 @@ static void boss(Actor *a, const ObjDef *d)
 
 static void bossGone(Actor *a, const ObjDef *d)
 {
-    if (bossNo == a - actors) {
+    if (bossNo == idx(a)) {
         bossNo = 0; labels = 0; clearWindow(); hudDirty = 1;
         maxCamX = max((s16)(lv->w << 4) - VIEW_W, 0);
     }
@@ -401,17 +401,21 @@ static struct {
 } other;
 
 #define XCH(t, a, b) { t v_ = a; a = b; b = v_; }
+static void swapBytes(void *p, void *q, u16 size)
+{
+    u16 *a = p, *b = q, n;
+    for (n = size >> 4; n; n--) {
+        #define TWO "move.l (%0),%2\n\tmove.l (%1),(%0)+\n\tmove.l %2,(%1)+\n\t"
+        u32 v;
+        asm volatile(TWO TWO TWO TWO : "+a"(a), "+a"(b), "=&d"(v) : : "cc", "memory");
+    }
+    for (n = (size & 15) >> 1; n; n--) { u16 v = *a; *a++ = *b; *b++ = v; }
+    if (size & 1) { u8 v = *(u8 *)a; *(u8 *)a = *(u8 *)b; *(u8 *)b = v; }
+}
+
 static void swapPlayers(void)                   /* the partner becomes "player" for a moment */
 {
-    u32 *a = (u32*)&actors[0], *b = (u32*)&actors[partner];
-    u16 i;
-    _Static_assert(!(sizeof(Actor) & 15), "an actor is copied sixteen bytes at a time");
-    for (i = sizeof(Actor) >> 4; i; i--) {
-        u32 v = *a; *a++ = *b; *b++ = v;
-        v = *a; *a++ = *b; *b++ = v;
-        v = *a; *a++ = *b; *b++ = v;
-        v = *a; *a++ = *b; *b++ = v;
-    }
+    swapBytes(&actors[0], &actors[partner], sizeof(Actor));
     XCH(Blade, blade, other.blade) XCH(u8, coyote, other.coyote) XCH(u8, jumpBuf, other.jumpBuf) XCH(u8, airJumps, other.airJumps)
     XCH(u8, climbing, other.climbing) XCH(u8, shootWait, other.shootWait) XCH(u8, dropping, other.dropping)
     XCH(u8, pushed, other.pushed) XCH(u8, game.hp, other.hp) XCH(u8, ang, other.ang) XCH(u8, side, other.side)
@@ -419,7 +423,7 @@ static void swapPlayers(void)                   /* the partner becomes "player" 
     XCH(u8, combo, other.combo) XCH(u8, comboT, other.comboT) XCH(u8, foe, other.foe)
     XCH(u8, held, other.held) XCH(u8, holdT, other.holdT) XCH(u8, move, other.move) XCH(u8, dash, other.dash) XCH(u8, tapT, other.tapT)
     XCH(s16, gsp, other.gsp) XCH(s16, seenVx, other.seenVx) XCH(s16, seenVy, other.seenVy)
-    XCH(Air, air, other.air)
+    swapBytes(&air, &other.air, sizeof(Air));
     XCH(u16, joy, other.joy) XCH(u16, joyNew, other.joyNew) XCH(u16, deadTimer, other.dead)
     swapped ^= 1;
 }
@@ -510,6 +514,7 @@ static void partnerFrame(void)
         if (!player.dying) playerTiles();
         for (k = g_cfg.flags & CF_FOLLOW ? game.frames & 1 : 0; k < listN && nextState == ST_PLAY; k += g_cfg.flags & CF_FOLLOW ? 2 : 1) {   /* the computer's friend looks at half of them at a time */
             Actor *a = &actors[list[k]];
+            if (a->kind != K_GOAL && (OUTSIDE(a->x, FX(PX(player.x) - 72), FX(145)) || OUTSIDE(a->y, FX(PX(player.y) - 72), FX(145)))) continue;   /* meet would say the same */
             if (list[k] && list[k] != partner && a->on && !a->hidden && !a->dying && awake[list[k]]) meet(a, DEF(a));
         }
         x = PX(player.x) - camX; y = PX(player.y) - camY;

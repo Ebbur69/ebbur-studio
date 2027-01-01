@@ -1,6 +1,6 @@
 """The graphics that come with Ebbur Studio, and helpers that put them into a project.
 
-library.json.gz holds sprites, tile themes and backgrounds. Who made what: see CREDITS in README.md."""
+library.json.gz holds sprites, tile themes and backgrounds. Who made what: see Credits in README.md."""
 import contextlib
 import copy
 import gzip
@@ -405,7 +405,7 @@ class Kit:
             p = data()["pictures"][id]
             self._picture[id] = len(self.pictures)
             self.pictures.append({"name": p["name"], "w": p["w"], "h": p["h"], "px": p["px"], "pal": self.pal(p["pal"]),
-                                  "strips": p.get("strips") or [], "sky": p.get("sky"), "lib": id})
+                                  "strips": p.get("strips") or [], "falls": p.get("falls") or [], "sky": p.get("sky"), "lib": id})
         return self._picture[id]
 
 

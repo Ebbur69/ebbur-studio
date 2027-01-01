@@ -10,7 +10,7 @@ function packBack(i) {
 }
 function takeBack(kit) {                                     // a background goes into the level that is open
   const l = P.levels[sel.levels], b = kit.back;
-  let i = P.pictures.findIndex(p => p.px === b.px && p.w === b.w && JSON.stringify(p.strips || []) === JSON.stringify(b.strips || []));
+  let i = P.pictures.findIndex(p => p.px === b.px && p.w === b.w && JSON.stringify([p.strips || [], p.falls || []]) === JSON.stringify([b.strips || [], b.falls || []]));
   if (i < 0) {
     if (P.pictures.length >= 40) throw new Error("A game can have 40 pictures.");
     let pal = P.palettes.findIndex(r => r.join() === kit.palettes[b.pal].join());

@@ -88,6 +88,9 @@ def _kit(kit, by):
             _bad()
         strips = [[_int(s[0], 1, h)] + [_int(v or 0, -64, 64) for v in s[1:5]] for s in _list(p.get("strips") or [], 16) if isinstance(s, list) and len(s) > 1]
         new["back"] = _signed({"name": _line(p.get("name"), 38, "Background"), "w": w, "h": h, "px": _dots(p.get("px"), w * h), "pal": _int(p.get("pal"), 0, len(colors) - 1), "strips": strips}, p, by)
+        water = [[_int(v, 0, 512) for v in q] for q in _list(p.get("falls") or [], 12) if isinstance(q, list) and len(q) == 4]
+        if water:
+            new["back"]["falls"] = water
         if re.fullmatch(r"#[0-9a-fA-F]{6}", str(p.get("sky"))):
             new["back"]["sky"] = p["sky"]
     else:

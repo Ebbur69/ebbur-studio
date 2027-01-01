@@ -241,14 +241,21 @@ static LRESULT CALLBACK proc(HWND h, UINT m, WPARAM w, LPARAM l)
 /* ---- start ---- */
 static int findGame(void)
 {
-    wchar_t p[MAX_PATH * 2], *dot; FILE *f; unsigned char t[144], *rom; unsigned size; wchar_t *c;
+    wchar_t p[MAX_PATH * 2], *dot; FILE *f; unsigned char t[144], *rom, *colors = 0; unsigned size, flags, more = 0; wchar_t *c;
     GetModuleFileNameW(0, p, MAX_PATH * 2); wcscpy(base, p); dot = wcsrchr(base, '.'); if (dot) *dot = 0;
     f = _wfopen(p, L"rb"); if (!f) return 0;
     fseek(f, -144, SEEK_END); fread(t, 1, 144, f);
     if (memcmp(t + 136, "GMPC0001", 8)) { fclose(f); return 0; }
     t[127] = 0; MultiByteToWideChar(CP_UTF8, 0, (char*)t, -1, title, 129);
     memcpy(&size, t + 132, 4); if (size < 512 || size > 0x400000) { fclose(f); return 0; }
-    rom = calloc(1, 0x400000); fseek(f, -(long)(144 + size), SEEK_END); fread(rom, 1, size, f); fclose(f);
+    rom = calloc(1, 0x400000); fseek(f, -(long)(144 + size), SEEK_END); fread(rom, 1, size, f);
+    memcpy(&flags, t + 128, 4);
+    if (flags & PC_COLORS)                          /* before the game lies the list of colours, with its size last */
+    {
+        fseek(f, -(long)(148 + size), SEEK_END); fread(&more, 1, 4, f);
+        if (more > 0x8000000 || !(colors = malloc(more + 1)) || fseek(f, -(long)(148 + size + more), SEEK_END) || fread(colors, 1, more, f) != more) flags &= ~PC_COLORS;
+    }
+    fclose(f);
     if (SUCCEEDED(SHGetFolderPathW(0, CSIDL_APPDATA, 0, 0, other)))                   /* the second place for saved games */
     {
         size_t n = wcslen(other); swprintf(other + n, MAX_PATH, L"\\%ls", title);
@@ -256,7 +263,7 @@ static int findGame(void)
         while (c > other + n + 1 && (c[-1] == '.' || c[-1] == ' ')) *--c = 0;
     }
     else other[0] = 0;
-    consoleLoad(rom, size);
+    consoleLoad(rom, size, flags, colors, more);
     if ((f = file(L".sav", L"rb")) != 0) { fread(consoleSave(), 1, SAVE_SIZE, f); fclose(f); }
     return 1;
 }

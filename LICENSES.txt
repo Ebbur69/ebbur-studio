@@ -30,39 +30,8 @@ Sega, Genesis and Mega Drive are trademarks of Sega. Ebbur Studio is not connect
 
 GRAPHICS
 ========
-Original art by Ebbur69, made for Ebbur Studio, partly with the help of AI picture tools:
-the animal heroes, townsfolk and enemies of the adventure and their things, the robot shark, the bull car, the bull calf, the missile, the neon signs, the bubble tank, the drill
-knight, his foes and their blocks, the lamp post, the eye plate, the small birds, bat, butterfly,
-fireflies and cloud for the sky, Pango the pangolin, Kiki the bird, the robots and bosses, the capsule and its birds, the gold rings, pods, springs, bumpers,
-signs, platforms and other machines, the stairs, chain vest, oak staff and leaf charm, and the nine worlds of the fast runner mode with their
-ground, loops, wall reliefs, plants and backgrounds. You may use them in your own games.
-
-Some figures and things started from the free packs below and were then drawn anew by Ebbur69 (see
-"Figures and things" further down). The packs are CC0 1.0
-(https://creativecommons.org/publicdomain/zero/1.0/), which allows this, also in games that you sell.
-Thank you to the artists!
-
-Gothicvania Church
-  by ansimuz (Luis Zuno) - CC0 1.0
-  https://opengameart.org/content/gothicvania-church-pack
-Gothicvania Patreon collection
-  by ansimuz (Luis Zuno) - CC0 1.0
-  https://opengameart.org/content/gothicvania-patreons-collection
-Gothicvania Swamp
-  by ansimuz (Luis Zuno) - CC0 1.0
-  https://opengameart.org/content/gotthicvania-swamp
-Sunny Land
-  by ansimuz (Luis Zuno) - CC0 1.0
-  https://opengameart.org/content/sunny-land-2d-pixel-art-pack
-SunnyLand Woods
-  by ansimuz (Luis Zuno) - CC0 1.0
-  https://opengameart.org/content/sunnyland-woods
-Top-down adventure assets
-  by ansimuz (Luis Zuno) - CC0 1.0
-  https://opengameart.org/content/top-down-adventure-assets
-Zelda-like tilesets and sprites
-  by ArMM1998 - CC0 1.0
-  https://opengameart.org/content/zelda-like-tilesets-and-sprites
+All figures, things, worlds, tile sets and backgrounds were drawn for Ebbur Studio by Ebbur69, many of
+them with the help of AI picture tools. You may use them in your own games.
 
 
 FM instruments (37 of the ready-made instruments)
@@ -71,34 +40,3 @@ FM instruments (37 of the ready-made instruments)
   by NeoSoundFonts - CC0 1.0
   https://github.com/NeoSoundFonts/16Bit-FM-Music-Station
 The drum recordings and all songs were made for this program.
-
-Figures and things
-==================
-  Started from the packs named above, drawn anew by Ebbur69:
-  Rabbit, Little dragon, Skunk, Owl (Sunny Land), Horned beetle, Winged boar, Mouse (SunnyLand Woods),
-  Coin, Heart, Gem, Door, Sign, Crate, Platform, Small platform, Key, Treasure chest, Cherry, Acorn
-  (see each one's credit in the library).
-  Gecko gunner, Fishbowl trooper, Crow detective, Wasp drone, Mantis robot, Snail tank, Ladybird turret and Cave moth
-  are Ebbur69's own drawings, small and large (the large ones for fights).
-  Cyber rhino, Rhino bully and the cannon shot are Ebbur69's own drawings too.
-  Shots, sparks, explosion, shield, first aid box, ammo crate, energy cell, star coin, extra life and Gatling gun are Ebbur69's own drawings too.
-  Also started from the packs named above, drawn anew by Ebbur69:
-  Lynx hunter, Owl ghost, Frost ram, Cat skull, Raven lord (Gothicvania Patreon collection),
-  Pumpkin ghoul, Toad wizard, Sky serpent (Gothicvania Church), Mushroom brute (Gothicvania Swamp).
-  Night fox, Bramble hound and Fire stag are Ebbur69's own drawings.
-  Flowerpot robot (small, large and riveted) and Spring turnip (small and large) are Ebbur69's own drawings.
-  Zebra kicker, Crystal crawler, Cyclops walker, Samurai mech, Angler ship, Imp watcher, Crab sentinel and Fly raider
-  were made for this program.
-  The six kinds of loop rings are drawn after Ebbur69's own pictures.
-  Limbo the lemur and its hands are Ebbur69's own drawings.
-  The star knob, Grumpy bloom and Lantern fly were made for Ebbur Studio by Ebbur69 and Ebbur Studio.
-  The space ship, jet, eye drone, moth ship, beetle ship, living pod, asteroid, fire power, laser bolts,
-  pufferfish, arrow squid, striped nautilus, horned mine, the sports teams (koalas and tigers), balls, puck and marked spot, and all cars and things beside the road
-  were made for this program.
-  The ice hockey players, and all eighteen tile sets for ground, buildings, roads and maps (meadow, ice, graveyard, jungle, canyon,
-  lava, castle, temple, cave, space base, neon city, factory, village, dungeon, world map, two race tracks, warehouse)
-  with their trees, houses and other decorations were made for this program.
-  Eighteen backgrounds (Chalk cliffs bay, Fir ridges, Chapel hill, Northern lights, Ringed planet, Waterfall jungle, Mesa sunset,
-  Old giants, Castle on the lake, Power works, Teal towers, Specimen hall, Sunlit reef, Bridge at sunset, Gable town at dusk,
-  Cypress swamp, Crystal world, Shop street) were made for this program.
-  The lever was made for this program.

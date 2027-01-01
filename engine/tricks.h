@@ -82,7 +82,7 @@ static void timedStart(Actor *a, const ObjDef *d)   /* all of one thing turn int
 {
     u8 i, k;
     timedOver();
-    timedT = max(d->rate, 1) * 60; timedBy = a - actors;
+    timedT = max(d->rate, 1) * 60; timedBy = idx(a);
     if (d->drop == NONE8) return;
     for (i = 1; i < FIRST_SHOT; i++) {
         Actor *o = &actors[i];

@@ -260,3 +260,17 @@ def runs(numbers):
         else:
             out += [n, 1]
     return out + [0, 0]
+
+
+def behind_title(plane, data, high):
+    """A level's background as the title shows it, where no ground hides its lower edge. The plane is high rows of
+    patterns and then its last row over and over, down to row 32. A last row that isn't calm would become stripes,
+    so the picture is moved down to the edge of the screen, and the calmest pattern of the sky fills the rows above.
+    Returns the plane, and how many lines the picture was moved."""
+    rows = [plane[y * 64:y * 64 + 64] for y in range(32)]
+    gap = 28 - high
+    move = 0 < gap <= 4 and any(len(set(data[v & 0xFFFF])) > 1 for v in rows[high - 1])
+    if move:
+        sky = max(rows[0], key=rows[0].count)
+        rows = [[sky] * 64] * gap + rows[:high] + rows[high - 1:high] * 4
+    return [v for r in rows[:32] for v in r], gap * 8 if move else 0

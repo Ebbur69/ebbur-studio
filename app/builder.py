@@ -10,6 +10,7 @@ from types import SimpleNamespace
 from PIL import Image
 
 import dress
+import falls
 import hud
 import parts
 import puzzles
@@ -17,7 +18,7 @@ import toolchain as tc
 import twists
 import ownpowers
 from battles import BAR, Battle
-from levelgfx import HEART, Palettes, alike, recolor, rgb, runs
+from levelgfx import HEART, Palettes, alike, behind_title, recolor, rgb, runs
 import road
 import samples
 import scenes
@@ -308,7 +309,7 @@ class TileBank:
     Numbers are pattern | console attributes << 16."""
 
     def __init__(self):
-        self.data, self.index = [], {}
+        self.data, self.index, self.falls = [], {}, {}
         self.add(("0" * 8,) * 8)
 
     def add(self, pat):
@@ -671,8 +672,9 @@ def sound_steps(s):
 
 
 # ------------------------------------------------------------------ data.c
-def generate(p, start_level=None):
-    """Returns (data.c, names.h, info). Raises BuildError with a message for the person making the game."""
+def generate(p, start_level=None, full=None):
+    """Returns (data.c, names.h, info). Raises BuildError with a message for the person making the game.
+    full: a fullcolor.Full() that wants to know what everything looked like before it was fitted into 64 colours."""
     problems, notes = [], []
     tiles, sprites, objects = p.get("tiles") or [], p.get("sprites") or [], p.get("objects") or []
     bits = {}
@@ -1025,7 +1027,11 @@ def generate(p, start_level=None):
             called.add(i)
     rules_of = twists.Twists(p, objects, text_id, notes)
     title_level = min(int(num((st.get("titleMenu") or {}).get("level"), 0, 0, 249)), len(levels) - 1)
+    title_def = None
+    raw = lambda v, d: (p.get("palettes") or [[]])[row_of(v, d)]
     for i, l in enumerate(levels):
+        if full:
+            full.level(l.get("sky") or "#000000")
         name = plain(l.get("name")) or "Level %d" % (i + 1)
         w, h = int(num(l.get("w"), 20, 1, 1000)), int(num(l.get("h"), 13, 1, 1000))
         label = 'Level %d ("%s")' % (i + 1, name)
@@ -1096,14 +1102,30 @@ def generate(p, start_level=None):
         def cells(v):
             hw, m = colors.where.get(("t", row_of(tiles[v].get("pal"), 0)), (0, None))
             g = recolor(tile_px[v], m)
-            return [bank.add(pattern(g, x, y)) | hw << 29 | (1 << 31 if tiles[v].get("front") else 0) for y in (0, 8) for x in (0, 8)]
+            at = [bank.add(pattern(g, x, y)) for y in (0, 8) for x in (0, 8)]
+            if full:
+                for q, (x, y) in zip(at, ((0, 0), (8, 0), (0, 8), (8, 8))):
+                    full.tile(q, hw, raw(tiles[v].get("pal"), 0), pattern(tile_px[v], x, y))
+            return [q | hw << 29 | (1 << 31 if tiles[v].get("front") else 0) for q in at]
         meta = [[0] * 4 if drive else cells(v) for v in used]
-        plane = []
+        plane, fall, fall_n = [], 0, 0
         if pic:
             hw, m = colors.where["pic"]
             g = recolor(pic_px, m)
             pw, ph = len(g[0]) // 8, len(g) // 8
             one = [[bank.add(pattern(g, x * 8, y * 8)) | hw << 29 for x in range(pw)] for y in range(ph)]
+            if full:
+                for y in range(ph):
+                    for x in range(pw):
+                        full.tile(one[y][x], hw, raw(pic.get("pal"), 1), pattern(pic_px, x * 8, y * 8))
+            moving = falls.patterns(pic_px, falls.boxes(pic, len(pic_px[0]), len(pic_px)))
+            fall, fall_n, fall_at = falls.load(bank, moving, lambda p: recolor(p, m))
+            if moving and not fall_n:
+                notes.append("%s: the waterfalls stand still, because together they are too big." % label)
+            for (y, x), n in fall_at.items():
+                one[y][x] = fall + n | hw << 29
+                for f in range(falls.FRAMES if full else 0):
+                    full.tile(fall + f * fall_n + n, hw, raw(pic.get("pal"), 1), moving[y, x][f])
             plane = [one[0 if y > 29 and l.get("parallax") == PARALLAX[3] else min(y, ph - 1)][x % pw] for y in range(32) for x in range(64)]
         elif back:
             quad = {v: cells(v) for v in set(back)}
@@ -1113,6 +1135,9 @@ def generate(p, start_level=None):
             hw, m = colors.where["road"]
             g = recolor(road.picture(), m)
             way = [bank.add(pattern(g, x, y)) | hw << 29 for y in range(0, 256, 8) for x in range(0, 512, 8)]
+            if full:
+                for n, q in enumerate(way):
+                    full.tile(q, hw, ("#000000",) + tuple(road.STYLES.get(l.get("road"), road.STYLES["grass"])), pattern(road.picture(), n % 64 * 8, n // 64 * 8))
         bar = hud.choose(p, l, objects, sum(n != 255 for n in shown), arena is not None)
         if twists.aim_of(l)[0] in ("collect", "defeat", "score"):
             bar = hud.with_aim(bar)
@@ -1125,6 +1150,7 @@ def generate(p, start_level=None):
             lead = {ref(o.get("sprite"), len(sprites)) for o in objects if o.get("kind") in ("player", "partner")}
             lead = {k for k in show if sheets[k].stream and k in lead}
             return max(budget, n + sum(map(size, lead)) + sum(sorted((sheets[k].size for k in show if k not in lead), reverse=True)[:2]) + 48)
+        whole = plane
         many = len({0} | {v & 0xFFFF for m in meta for v in m} | {v & 0xFFFF for v in plane})
         over = 0 if drive else with_sprites(many) - budget
         if 0 < over < many * .55:              # too much detail: the least seen bits are shown as others that look like them
@@ -1134,6 +1160,7 @@ def generate(p, start_level=None):
             for v, m in list(zip(used, meta)) + [(None, [v]) for v in plane]:
                 for q in m:
                     uses[q & 0xFFFF, q >> 29 & 3] = uses.get((q & 0xFFFF, q >> 29 & 3), 0) + often.get(v, 1)
+            uses = {k: n for k, n in uses.items() if not fall <= k[0] < fall + fall_n}
             swap = alike(uses, bank.data, colors.pal, over)
             change = lambda v: (v & ~0xFFFF ^ swap[v & 0xFFFF][1]) | swap[v & 0xFFFF][0] if v & 0xFFFF in swap else v
             meta, plane = [[change(v) for v in m] for m in meta], [change(v) for v in plane]
@@ -1151,6 +1178,8 @@ def generate(p, start_level=None):
         typen = emit("u8", "types%d" % i, [TYPES.index(tiles[v]["type"]) if tiles[v].get("type") in TYPES else 0 for v in used])
         shapen = emit("u16", "shapes%d" % i, [which[v] for v in used])
         runn = emit("u16", "runs%d" % i, runs(load))
+        if full:
+            full.console(colors.pal)
         paln = emit("u16", "pal%d" % i, [c for r in colors.pal for c in r], "0x%03X")
         bar_words = colors.hud(HUD_SPRITES + WEATHER_SPRITES.get(l.get("weather"), WEATHER_SPRITES["none"]),
             BAR if arena is not None else [ICONS[k] for k in ({"arcade": "ship", "race": "car"}.get(bar.kind, "head"), "ring" if "RING" in plain(st.get("coinName") or "").upper() else "coin",
@@ -1184,6 +1213,8 @@ def generate(p, start_level=None):
                 drawn.add(n)
                 if m:
                     numbered.setdefault(n, []).append(m)
+            if full:
+                full.figure(sprite_at[n, m], hw, raw(sprites[n].get("pal"), 2), [v for f in sheets[n].frames for v in sheets[n].cut(f)])
             if drive and n != driver:           # smaller and smaller versions
                 far = n, m, tuple(colors.pal[hw])
                 if far not in sprite_at:
@@ -1213,9 +1244,11 @@ def generate(p, start_level=None):
                 i, emit("u16", "way%d" % i, [fixed(v) for v in way], "0x%04X"), emit("u16", "lane%d" % i, r["lane"]),
                 emit("s16", "curve%d" % i, r["curve"]), emit("s8", "hill%d" % i, r["hill"]), i, r["half"], r["pull"]))
         strips = (pic or {}).get("strips") or []
-        out.append("static const Strip strips%d[] = {%s};\n" % (i, ",".join("{%d,%d,%d,%d,%d}" % (
+        strips = [(
             num(q[0], 256, 1, 256), num(q[1], 4, -64, 64), num(q[2] if len(q) > 2 else 0, 0, -64, 64),
-            num(q[3] if len(q) > 3 and q[3] is not None else q[1], 4, -64, 64), 1 if len(q) > 4 and q[4] else 0) for q in strips[:16]) or "{0}"))
+            num(q[3] if len(q) > 3 and q[3] is not None else q[1], 4, -64, 64), 1 if len(q) > 4 and q[4] else 0) for q in strips[:16]]
+        strip_text = lambda v: ",".join("{%d,%d,%d,%d,%d}" % q for q in v) or "{0}"
+        out.append("static const Strip strips%d[] = {%s};\n" % (i, strip_text(strips)))
         most.append(need)
         if need > budget:
             problems.append("%s needs %d patterns of graphics but only %d fit in the console's video memory at a time. "
@@ -1268,15 +1301,26 @@ def generate(p, start_level=None):
         if pieces:
             board, text = puzzles.board(bits, l, lmap, w, h, i, used, cstr(name[:30].upper()), problems, label)
             out.append(text)
-        ldefs.append("{%s,%d,%d,%s,%s,%s,%s,%s,%s,%d,%s,%s,sprites%d,strips%d,%d,%d,places%d,%d,0x%03X,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%d,%d,%d,%d,pieces%d,%s,%s,%s,%d,%d,%s}" % (
-            cstr(name[:38]), w, h, mapn, backn, metan, typen, shapen, runn, len(load), paln, hudn, i, i, len(entries),
-            min(len(strips), 16), i, len(places),
+        ldef = "{%s,%d,%d,%s,%s,%s,%s,%s,%s,%d,%s,%s,sprites%d,%s,%d,%d,places%d,%d,0x%03X,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s,%d,%d,%d,%d,pieces%d,%s,%s,%s,%d,%d,%s,%d,%d,%d}"
+        told = [
+            cstr(name[:38]), w, h, mapn, backn, metan, typen, shapen, runn, len(load), paln, hudn, i, "strips%d" % i, len(entries),
+            len(strips), i, len(places),
             genesis_color(l.get("sky") or "#000000"), mode, song(l.get("music")),
             PARALLAX.index(l["parallax"]) if l.get("parallax") in PARALLAX else 2,
             1 if l.get("camera") == "screens" else 0, fx(l.get("scroll", 1)) if mode in (2, 3) else 0,
             max(1, min(99, int(num(l.get("need"), 3)))), twists.time_of(l),
             1 if l.get("duel") and l.get("mode") == "brawl" else 2 if l.get("bonus") and drive else 0, WEATHER.index(l["weather"]) if l.get("weather") in WEATHER else 0,
-            "&road%d" % i if drive else "0", *room_at(l, mode), hud.HUDS.index(bar.bar), len(bar.pieces), i, clearn, fights.level(i), goal_waits(l, objects, text_id, notes, label), LIGHTS.index(l["light"]) if l.get("light") in LIGHTS else 0, rules_of.add(l, label), board))
+            "&road%d" % i if drive else "0", *room_at(l, mode), hud.HUDS.index(bar.bar), len(bar.pieces), i, clearn, fights.level(i), goal_waits(l, objects, text_id, notes, label), LIGHTS.index(l["light"]) if l.get("light") in LIGHTS else 0, rules_of.add(l, label), board,
+            fall, local[fall] if fall_n else 0, fall_n]
+        ldefs.append(ldef % tuple(told))
+        if i == title_level and pic and len(levels) < 255:            # the title has room for all of the background, so it gets its own
+            behind, down = behind_title(whole, bank.data, min(len(pic_px) // 8, 32))
+            load = sorted({0} | {v & 0xFFFF for v in behind})
+            local = {v: n for n, v in enumerate(load)}
+            out.append("static const Strip titleStrips[] = {%s};\n" % strip_text(falls.title_strips(strips, down)))
+            told[4], told[8], told[9] = emit("u16", "titleBack", [fixed(v) for v in behind], "0x%04X"), emit("u16", "titleRuns", runs(load)), len(load)
+            told[13], told[-2] = "titleStrips", local.get(fall, 0)
+            title_def, title_room = ldef % tuple(told), TILE_BUDGET - len(load)
         out += fights.wild_data(i)
     rooms = [i for i, l in enumerate(levels) if isinstance(l.get("room"), dict)]
     if homeless and len(homeless) == len(rooms):
@@ -1284,6 +1328,11 @@ def generate(p, start_level=None):
     check_rooms(levels, problems, notes)
     out += rules_of.done(levels)
     out.append(own_powers.done())
+    if title_def:
+        ldefs.append(title_def)
+        title_was, title_level = title_level, len(ldefs) - 1
+        if full:
+            full.levels.append(full.levels[title_was])
     out.append("const LevelDef g_levels[] = {\n%s\n};\nconst u8 g_levelCount = %d;\n" % (",\n".join(ldefs), real))
 
     # full pages and the picture of the title
@@ -1583,10 +1632,10 @@ def _own_files(p):
     return files
 
 
-def build(project, start_level=None, rom_name="game.bin"):
+def build(project, start_level=None, rom_name="game.bin", full=None):
     """Builds the ROM. Returns a dict with the path, sizes and notes."""
     os.makedirs(tc.BUILD, exist_ok=True)
-    data, names, info = generate(project, start_level)
+    data, names, info = generate(project, start_level, full)
     _write("data.c", data)
     _write("names.h", names)
     _write("samples.bin", info.pop("samples"))

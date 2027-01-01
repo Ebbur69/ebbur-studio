@@ -253,7 +253,7 @@ static void rivalRoad(Actor *a, const ObjDef *d)
     else if (gap < -200) top += top >> 3;
     if (a->ground == 0) { a->ground = 1; a->homeX = clamp(midX(a) - laneAt(y), 16 - (s16)road->half, (s16)road->half - 16); }
     off = midX(a) - laneAt(y);
-    if (((a - actors) ^ game.frames) & 2) for (i = 0; i < carN; i++) {      /* somebody slower in the same lane */
+    if ((idx(a) ^ game.frames) & 2) for (i = 0; i < carN; i++) {      /* somebody slower in the same lane */
         const Actor *b = &actors[cars[i]];
         s16 z;
         if (b == a || !b->on || b->hidden ) continue;

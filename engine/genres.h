@@ -139,7 +139,7 @@ static void letGo(s16 push)
 static void strike(Actor *t, u8 n, u8 left, s16 power)
 {
     if (t->kind != K_BREAK) {
-        foe = t - actors;
+        foe = idx(t);
         hudDirty = 1;
         knock(t, left, power);
         t->act = 0;

@@ -91,10 +91,13 @@ static void drawOwnHud(u8 rich, u8 pay)
 static u16 ownHudSprites(void)
 {
     u16 i, n = 0, below = 128 + (winRows << 3);
+    const VDPSprite *o = ownSprites;
+    VDPSprite *p = vdpSpriteCache;
     if (!labels) return 0;
-    for (i = 0; i < ownCount; i++) {
-        if (ownSprites[i].y < below) continue;
-        vdpSpriteCache[n] = ownSprites[i]; vdpSpriteCache[n].link = n + 1; n++;
+    for (i = ownCount; i; i--, o++) {
+        if (o->y < below) continue;
+        *(u32 *)p = *(const u32 *)o; ((u32 *)p)[1] = ((const u32 *)o)[1];
+        p->link = ++n; p++;
     }
     return n;
 }

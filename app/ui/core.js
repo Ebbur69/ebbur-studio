@@ -247,7 +247,18 @@ const buildRom = () => working("Building…", async () => {
     h("p", {class: "dim"}, `${Math.round(r.size / 1024)} KB. It opens in any Sega Genesis emulator and is made for flash cartridges too.`), sizeTable(r.parts),
     r.notes.length ? h("ul", {}, r.notes.map(n => h("li", {}, n))) : ""), [["Show the file", () => { api("show", {what: "roms"}); }], ["Close", null, "go"]]);
 });
-const buildPc = () => working("Building…", async () => {
+/* What a PC game may do that the console can't. The choice is kept with the project. */
+function buildPc() {
+  const st = P.settings = P.settings || {}, free = h("input", {type: "checkbox", checked: st.pcFree !== false}), full = h("input", {type: "checkbox", checked: !!st.pcColors});
+  dialog("Save as PC game", h("div", {},
+    h("label", {class: "row"}, free, "Without the limits of the console"),
+    h("p", {class: "dim"}, "A much faster processor and no flicker when many things stand in a row. The game still runs at the normal 60 pictures per second, never faster. Without this it behaves exactly like on a real console."),
+    h("label", {class: "row"}, full, "Full colours"),
+    h("p", {class: "dim"}, "Every picture keeps its own colours, instead of sharing the four palettes of 15 colours that a level has on the console. The status bar, story pages and the road in 3D races look as before."),
+    h("p", {class: "dim"}, "Neither changes your project or the ROM.")),
+    [["Cancel"], ["Save", () => { st.pcFree = free.checked; st.pcColors = full.checked; commit(); savePc(); }, "go"]]);
+}
+const savePc = () => working("Building…", async () => {
   const r = await api("pc", {project: P});
   dialog("Your PC game is ready", h("div", {}, h("p", {}, "Saved as ", h("b", {}, r.path)),
     h("p", {class: "dim"}, `${Math.round(r.size / 1024)} KB, one file. Double-click it to play. Esc opens a menu with picture size, full screen, sound and keys, and controllers work too. Saved games are kept beside it.`),

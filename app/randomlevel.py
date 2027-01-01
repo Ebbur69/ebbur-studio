@@ -11,7 +11,7 @@ FOES = {"meadow": "opossum frog ant eagle", "jungle": "frog ant opossum gator", 
         "coast": "rollbot popbot kitebot", "neon": "rollbot popbot bombot kitebot",
         "works": "snail rollbot bombot kitebot", "sky": "deckgun popbot whale", "frost": "penguin snowbot kitebot", "grotto": "snail popbot clam kitebot",
         "gardens": "bloomer turnip lampfly"}
-PICTURES = {"spacebase": "space", "neoncity": "neoncity", "cave": "canyon", "temple": "jungle", "coast": "coast", "neon": "neon",
+PICTURES = {"spacebase": "space", "neoncity": "neoncity", "cave": "canyon", "temple": "jungle", "coast": "bay", "neon": "neon",
             "works": "works", "sky": "sky", "frost": "frost", "grotto": "grotto", "gardens": "gardens"}
 SONGS = {"ice": 9, "cave": 8, "lava": 6, "castle": 6, "factory": 6, "neoncity": 7, "spacebase": 2, "graveyard": 8, "temple": 8, "coast": 0, "neon": 6,
          "works": 7, "sky": 2, "frost": 9, "grotto": 8, "gardens": 0}
