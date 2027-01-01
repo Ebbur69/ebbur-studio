@@ -21,7 +21,7 @@ BASE_FLAGS = [
     "-Wno-unused-parameter", "-fno-builtin", "-ffunction-sections", "-fdata-sections",
     "-fms-extensions", "-B" + REL_SGDK + "/bin/",
 ] + INCLUDES
-OPT_FLAGS = ["-O3", "-fno-web", "-fno-gcse", "-fomit-frame-pointer"]
+OPT_FLAGS = ["-O3", "-fomit-frame-pointer"]
 NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
 

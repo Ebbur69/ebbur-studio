@@ -190,15 +190,17 @@ function drawTop() {
   top.replaceChildren(
     btn("Projects", async () => { await saveNow(); P = null; startPage(); }, {help: "Back to the list of projects. Your work is saved by itself."}),
     h("span", {class: "name", title: P.title}, P.title || "My Game"),
-    h("nav", {}, Object.keys(TABS).map(t => btn(t, () => { TAB = t; render(); }, {class: t === TAB ? "on" : ""}))),
+    h("nav", {}, Object.keys(TABS).map(t => btn(t, () => { TAB = t; render(); }, {class: t === TAB ? "on" : "", help: TAB_HELP[t]}))),
     btn("Undo", undo, {disabled: !undos.length, help: "Ctrl+Z"}), btn("Redo", redo, {disabled: !redos.length, help: "Ctrl+Y"}),
     btn("Build ROM", buildRom, {help: "Makes a .bin file for emulators and flash cartridges."}),
     btn("Save as PC game", buildPc, {help: "Makes a Windows program (.exe) that anyone can start, without an emulator."}),
+    btn("Guide", () => guide(TAB), {help: "F1: how everything works, page by page"}),
     btn("Easy", () => easyMode(true), {help: "The simple mode: only the level and a shelf of things to place. It is the same game."}),
     game ? btn("■ Edit", () => stopGame(true), {class: "go", id: "play", help: "Esc"}) : btn("▶ Play", () => playGame(), {class: "go", id: "play", help: "F5: play the whole game from the title screen."}));
   if (scroll) top.querySelector("nav").scrollLeft = scroll;
 }
 function drawStatus(help) {
+  drawTip();
   const s = document.getElementById("status");
   if (!P) { s.replaceChildren(); return; }
   const n = info.notes?.length || 0;

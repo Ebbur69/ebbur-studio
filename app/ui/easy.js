@@ -33,6 +33,7 @@ function easyTop(top) {
     h("span", {class: "grow"}),
     btn("Undo", undo, {disabled: !undos.length || !!game, help: "Ctrl+Z"}), btn("Redo", redo, {disabled: !redos.length || !!game, help: "Ctrl+Y"}),
     btn("Build ROM", buildRom, {help: "Makes a file you can run in any emulator or on a real Sega Genesis with a flash cartridge."}),
+    btn("Guide", () => guide(), {help: "F1: how everything works, and your first game step by step"}),
     btn("Advanced", () => { stopGame(); easyMode(false); }, {help: "All the tools: drawing, objects, rules, sound, music and code. It is the same game, and you can switch back at any time."}),
     game ? btn("■ Edit", () => stopGame(true), {class: "go big", id: "play", help: "Esc"})
       : btn("▶ Play", () => playGame(TAB === "Levels" ? sel.levels : undefined), {class: "go big", id: "play", help: "F5: play this level. P plays from where the pointer is."}));

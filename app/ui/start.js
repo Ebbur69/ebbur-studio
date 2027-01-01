@@ -26,6 +26,7 @@ async function startPage() {
   main.replaceChildren(h("div", {class: "mid", style: "height:100%"}, h("div", {class: "page"},
     h("h1", {}, "Make a Sega Genesis game"),
     h("p", {class: "dim"}, "Pick a finished little game and change it into your own. No programming needed."),
+    h("div", {class: "row"}, btn("Guide: your first game, step by step", () => guide())),
     h("h2", {}, "Start a new game"),
     h("div", {class: "cards"}, d.templates.map(t => btn([h("img", {src: `t-${t.key}.png`, alt: ""}), h("div", {}, h("b", {}, t.label), h("div", {class: "dim"}, t.text))], () => make(t), {class: "pick"}))),
     h("h2", {}, "Your games"), h("div", {class: "list"}, d.projects.map(p => btn([h("b", {class: "grow"}, p.file), h("span", {class: "dim"}, p.time)], () => open(p.file), {class: "item"}))),

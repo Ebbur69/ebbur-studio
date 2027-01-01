@@ -113,6 +113,8 @@ Saved games keep the pictures they were made with.
 
 ## Speed of the engine
 - `engine/pace.h` starts every turn of the main loop (`paceStart`). When the last picture took too long it takes two steps before the next one.
+- `engine/fast.h`: the busiest pieces. `putBig` puts up large figures in assembler, and `actorAt` is a table of where each actor lies. The size of an actor is fixed there (`ACTOR_SIZE`); the build stops if the struct changes without it. The compiler flags are in `OPT_FLAGS` (`app/toolchain.py`).
+- `app/ui/guide.js`: the guide (`GUIDE`, one chapter per page), the tips at the top (`TIPS`, closed ones are kept in `localStorage.tips`) and the help on the tabs (`TAB_HELP`). Change the text there when a page changes.
 - Assembler inside C that writes to memory must be `asm volatile`. Without it the compiler removes the block when nobody uses its results, and says nothing.
 - `updateActors` has short ways for what there is much of: things that wait to be taken, scattered coins, and blocks that wait for a hit. A new kind of behaviour for those must be added there too.
 - `swapPlayers` (two players share the player's code) is slow: test first whether the partner is near.

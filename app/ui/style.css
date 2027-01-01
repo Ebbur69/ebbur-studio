@@ -1,7 +1,7 @@
 :root{--bg:#14171e;--panel:#1c202a;--raise:#272d3a;--line:#343b4b;--text:#e8ebf2;--dim:#9aa4b8;--accent:#ffb224;--ink:#1a1300;--blue:#5aa2ff;--bad:#ff7a70;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
-body{display:grid;grid-template:auto 1fr auto/minmax(0,1fr);background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif;overflow:hidden}
+body{display:grid;grid-template:auto auto 1fr auto/minmax(0,1fr);background:var(--bg);color:var(--text);font:14px/1.45 "Segoe UI",system-ui,sans-serif;overflow:hidden}
 button,input,select,textarea{font:inherit;color:inherit}
 button{background:var(--raise);border:1px solid var(--line);border-radius:6px;padding:5px 11px;cursor:pointer;white-space:nowrap}
 button:hover:not(:disabled){border-color:var(--dim)}
@@ -24,6 +24,12 @@ input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px;margin:0}
 #status .bad{color:var(--bad)}
 #status button{padding:1px 8px;font-size:13px}
 meter{width:90px;vertical-align:middle}
+#tip{display:flex;gap:8px;align-items:center;background:#232a3a;font-size:13px}#tip:not(:empty){padding:5px 12px;border-bottom:1px solid var(--line)}
+dialog.guidebox{width:min(940px,94vw);max-width:none}
+.guide{display:grid;grid-template-columns:170px minmax(0,1fr);gap:18px;height:min(62vh,640px)}
+.guidelist{overflow:auto;display:flex;flex-direction:column;gap:1px}
+.guidetext{overflow:auto;padding-right:10px;max-width:70ch;outline-offset:-2px}.guidetext h2{margin-top:0}.guidetext li{margin:5px 0}.guidetext ul,.guidetext ol{padding-left:22px;margin:6px 0 12px}
+@media(max-width:700px){.guide{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.guidelist{flex-direction:row}.guidelist .item{width:auto;flex:none}}
 #main{min-height:0;overflow:hidden}
 .cols{display:grid;height:100%;grid-template-columns:230px minmax(0,1fr) 300px}
 .cols.two{grid-template-columns:230px minmax(0,1fr)}

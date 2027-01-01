@@ -137,6 +137,8 @@ static VDPSprite *sat;                          /* where the next sprite goes in
 #define HOLD { u16 mask_ = SYS_getAndSetInterruptMaskLevel(7);
 #define FREE SYS_setInterruptMaskLevel(mask_); }
 
+#include "fast.h"
+
 /* ------------------------------------------------------------ basics */
 /* the processor's own multiplication: the compiler calls a slow function for many of these */
 static inline u32 mulw(u16 a, u16 b) { u32 r = a; asm("mulu.w %1,%0" : "+d"(r) : "dm"(b) : "cc"); return r; }
@@ -1801,7 +1803,7 @@ static void updateActors(void)
         s16 x, y;
         i = list[k];
         if (!i || i == partner) continue;
-        a = &actors[i];
+        a = actorAt[i];
         if (!a->on || (a->hidden && (a->kind != K_BOSS || !a->brain))) continue;
         if (waits[a->kind] & wait && !a->brain && !a->dying && !a->inv && !a->ice) {
             if ((k ^ game.frames) & 1) { animate(a); if (SPR(a)->speed > 1) a->tick++; }      /* animated every second frame */
@@ -2060,7 +2062,7 @@ static s16 poolPlace(u8 sprite, const SpriteDef *s, u16 fr)
 
 static u16 putSprite(u16 n, const Actor *a, const SpriteDef *s, s16 x, s16 y, u16 fr, u8 flipH, u8 flipV)
 {
-    u8 sprite = a->sprite, w = s->w, h = s->h, px, py;
+    u8 sprite = a->sprite, w = s->w, h = s->h;
     u16 attr = spriteAttr[sprite];
     if (!attr) return n;
     if (pooled[sprite]) {
@@ -2083,26 +2085,7 @@ static u16 putSprite(u16 n, const Actor *a, const SpriteDef *s, s16 x, s16 y, u1
         p->attribut = attr; p->x = x;
         return n + 1;
     }
-    {
-        VDPSprite *p = sat;
-        for (px = 0; px < w; px += 32) {
-            u8 pw = min(32, w - px), wide = pw >> 3;
-            s16 sx = x + (flipH ? w - px - pw : px);
-            u8 seen = sx > 128 - pw && sx < VIEW_W + 128;
-            if (!seen) { attr += mulw(wide, h >> 3); continue; }
-            for (py = 0; py < h; py += 32) {
-                u8 ph = min(32, h - py), high = ph >> 3;
-                if (n < 80) {
-                    p->y = y + (flipV ? h - py - ph : py); p->size_link = ((wide - 1) << 2 | (high - 1)) << 8 | (n + 1);
-                    p->attribut = attr; p->x = sx;
-                    p++; n++;
-                }
-                attr += high == 4 ? wide << 2 : (u16)mulw(wide, high);
-            }
-        }
-        sat = p;
-    }
-    return n;
+    return putBig(n, attr, x, y, w, h);
 }
 
 #include "deep.h"
@@ -2110,22 +2093,21 @@ static u16 putSprite(u16 n, const Actor *a, const SpriteDef *s, s16 x, s16 y, u1
 
 /* The lowest on the screen first, those on the same line as they came. They hardly change places from one frame to the next,
    so the order of the last frame is where the sorting starts. */
-static u16 sortByFoot(Actor **order, u16 total)
+static u16 sortByFoot(Actor **order, const u8 *no, u16 total)
 {
     static u8 last[MAX_ACTORS], lastN;          /* who stood where */
-    static u32 key[MAX_ACTORS];                 /* by actor: how high up, and the place it came in. 0 = not here */
+    static u32 key[MAX_ACTORS];                 /* by actor: how high up, the place it came in, and its number. 0 = not here */
     static u32 sorted[MAX_ACTORS];
-    static Actor *who[MAX_ACTORS];
-    u16 i, k, n = 0;
+    u16 i, n = 0;
     for (i = 0; i < total; i++) {
-        Actor *a = order[i];
+        const Actor *a = order[i];
         s16 y = a->kind == K_ENTER && DEF(a)->trick == 2 ? -32000 : footY(a);
-        key[idx(a)] = (u32)(u16)(32767 - y) << 16 | (i + 1);
+        key[no[i]] = (u32)(u16)(32767 - y) << 16 | (u16)((i + 1) << 8 | no[i]);
     }
-    #define SORTIN(a, at) { u32 v = key[at]; key[at] = 0; for (k = n; k && sorted[k - 1] > v; k--) { sorted[k] = sorted[k - 1]; who[k] = who[k - 1]; } sorted[k] = v; who[k] = a; n++; }
-    for (i = 0; i < lastN; i++) if (key[last[i]]) SORTIN(&actors[last[i]], last[i])
-    if (n < total) for (i = 0; i < total; i++) { u8 at = idx(order[i]); if (key[at]) SORTIN(order[i], at) }
-    for (i = 0; i < n; i++) { order[i] = who[i]; last[i] = idx(who[i]); }
+    #define SORTIN(at) { u32 v = key[at], *p = &sorted[n]; key[at] = 0; while (p != sorted && p[-1] > v) { *p = p[-1]; p--; } *p = v; n++; }
+    for (i = 0; i < lastN; i++) { u8 at = last[i]; if (key[at]) SORTIN(at) }
+    if (n < total) for (i = 0; i < total; i++) { u8 at = no[i]; if (key[at]) SORTIN(at) }
+    for (i = 0; i < n; i++) { u8 at = sorted[i]; order[i] = actorAt[at]; last[i] = at; }
     lastN = n;
     return n;
 }
@@ -2133,6 +2115,7 @@ static u16 sortByFoot(Actor **order, u16 total)
 static void drawSprites(void)
 {
     static Actor *order[MAX_ACTORS];            /* who is in front */
+    static u8 no[MAX_ACTORS];                   /* and their numbers */
     u16 i, k, n = 0, total = 0, back = 0, backEnd = 0, top = 0;
     s32 fromX, fromY;
     u8 cull, plat = lv->mode == MODE_PLATFORM;
@@ -2156,17 +2139,18 @@ static void drawSprites(void)
     cull = plat || lv->mode == MODE_TOPDOWN;
     fromX = FX(camX - 95); fromY = FX(camY - 95);
     for (i = 0; i < listN; i++) {
-        Actor *a = &actors[list[i]];
+        u8 at = list[i];
+        Actor *a = actorAt[at];
         if (cull && (OUTSIDE(a->x, fromX, FX(VIEW_W + 95)) || (!a->z && OUTSIDE(a->y, fromY, FX(VIEW_H + 95 + 32))))) continue;    /* fewer to sort and to draw */
         if (road && a != &player) {
             s16 y = (player.y - a->y) >> 8;
             if (y < -20 || y > 1230) continue;
         }
-        if (a->on && !a->hidden && a->kind != K_SPOT && !(a->kind == K_DECOR && a->wave) && !(a->kind == K_SWAP && !a->act && !SPR(a)->len[AN_DOWN])) order[total++] = a;
+        if (a->on && !a->hidden && a->kind != K_SPOT && !(a->kind == K_DECOR && a->wave) && !(a->kind == K_SWAP && !a->act && !SPR(a)->len[AN_DOWN])) { no[total] = at; order[total++] = a; }
     }
-    for (i = shotCount ? FIRST_SHOT : MAX_ACTORS; i < MAX_ACTORS; i++) if (actors[i].on) order[total++] = &actors[i];
+    for (i = shotCount ? FIRST_SHOT : MAX_ACTORS; i < MAX_ACTORS; i++) if (actors[i].on) { no[total] = i; order[total++] = &actors[i]; }
     if (lv->mode == MODE_BRAWL || lv->mode == MODE_SPORT || lv->mode == MODE_TOPDOWN || road) {
-        total = sortByFoot(order, total);
+        total = sortByFoot(order, no, total);
     }
     if (hasBlocks) for (i = 0; i < FIRST_SHOT; i++) if (actors[i].on && actors[i].kind == K_SPOT) order[total++] = &actors[i];
     slotNow++;

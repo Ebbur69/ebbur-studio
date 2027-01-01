@@ -63,6 +63,7 @@ Everything else that is needed to build games is included.
 You may share or sell your game if the art and music in it allow that. Include the SGDK licence text. Steam needs your own developer account and a fee for each game. Windows may warn about a new program that isn't signed.
 
 ## Two ways to work
+Press **Guide** (or F1) in the program for your first game step by step, and for what every page does.
 
 - **Easy** (the start mode): pick a thing from the shelf and draw it straight into the level. Press **Play**, press Esc, keep drawing. **Random level** makes a new level to start from.
 - **Advanced**: tabs for levels, tiles, sprites, objects, rules, sound, music and code.
