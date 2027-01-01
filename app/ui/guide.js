@@ -11,7 +11,7 @@ const GUIDE = [
 1 Check that the level has a **hero** and a **goal**, or nobody can finish it.
 1 Press **+** at the top for another level. Ready-made layouts already have ground, obstacles and a goal.
 1 Click the **name of the game** at the top to change the title, the number of lives and the music.
-1 Press **Build ROM** for a file that runs in emulators and on flash cartridges. For a Windows program, go to **Advanced** and press **Save as PC game**.
+1 Press **Build ROM** for a file that runs in emulators and on flash cartridges. For a Windows program, press **Save as PC game**.
 # Good to know
 - Everything is saved by itself. **Ctrl+Z** takes back a mistake.
 - Point at a button to read what it does, in the line at the bottom of the window.
@@ -69,7 +69,12 @@ Changing a tile changes it everywhere it is used in the game.`],
 # Bosses
 Make an object that is a **Boss**. Its **moves** are done in order, over and over: jump, charge, shoot, call for help. Take a ready fight first and change it. Try it at once with the button beside the moves.`],
   ["Rules", "Rules", `Rules make things happen without code. Each has a **when** and one or more **then**.
+# Ready rules
+1 Press **Ready rules** in the easy editor, or **+ Ready rule** on the **Rules** page.
+1 Choose one: a door that opens when the enemies are beaten, a person who wants a thing, a reward, danger in the air.
+1 Answer the questions and press **Add the rule**. You can change it afterwards like any other rule.
 # Examples
+- When **every enemy is beaten**, **remove** the door.
 - When **the player touches** the king, **ask a question**.
 - When **none are left of** the slimes, **make hidden ones appear:** the bridge.
 - When **this many seconds have passed**, **change the music**.
@@ -127,7 +132,7 @@ Yes. All games become machine code for the 68000 when they are built, whether yo
 - Too slow or flickering: use fewer moving things close to each other.`],
   ["Save and share", "", `- The **project** is saved by itself in the projects folder. Copy that file now and then to keep it safe.
 - **Build ROM** makes a .bin file for emulators and flash cartridges. The project is inside it, so the ROM can be opened here again. Anyone you give the ROM to can open it too.
-- **Save as PC game** (in **Advanced**) makes one .exe for Windows that needs no emulator. Nobody can open your project from it. Windows may warn about a program from an unknown maker.
+- **Save as PC game** makes one .exe for Windows that needs no emulator. Nobody can open your project from it. Windows may warn about a program from an unknown maker.
 - **Packs** are files with your own things and backgrounds, for others to use in their games.
 Only share pictures, music and sounds that you have made yourself or may pass on.`],
   ["Keys", "", `# Everywhere
@@ -150,7 +155,7 @@ const TAB_HELP = {Game: "Title, lives, music and other things for the whole game
 const TIPS = {Easy: "Pick something on the shelf and draw it in the level. The right mouse button erases. Point at a place and press **P** to play from there.",
   Game: "Settings for the whole game. Start with the title and the number of lives.", Levels: "Choose a tile or an object and draw. **Shift+click** fills an area, and the right mouse button erases.",
   Tiles: "**What it does** makes a tile solid, slippery or dangerous. A change shows everywhere the tile is used.", Sprites: "Draw it facing right. **+ Frame** copies the picture, so that you only draw what changes.",
-  Objects: "A change here changes every copy in all levels. Press **Copy** first to make another version.", Rules: "Choose a **when** and a **then**. Hidden things can be made to appear.",
+  Objects: "A change here changes every copy in all levels. Press **Copy** first to make another version.", Rules: "Choose a **when** and a **then**, or start from **+ Ready rule**. Hidden things can be made to appear.",
   Battles: "Tick the box to begin. Then make moves, creatures and a team, in that order.", Screen: "Ready displays are already there. Make a design only if you want your own.",
   Scenes: "**Pages** tell the story, **Menus** let the player choose, **Title** comes first.", Sound: "Click an idea until you hear a good sound, then change it a little.",
   Music: "Click to add a note and drag to make it longer. Start with drums and bass.", Code: "You don't need this page. Everything else works without code."};

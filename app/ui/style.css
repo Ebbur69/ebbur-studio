@@ -133,8 +133,8 @@ dialog pre{white-space:pre-wrap;font:13px/1.5 Consolas,monospace;background:#101
 /* Easy mode */
 .cols.easy{grid-template-columns:minmax(0,1fr)}.cols.easy.sided{grid-template-columns:minmax(0,1fr) 270px}
 .shelf{padding:8px 10px 6px;border-bottom:1px solid var(--line);background:var(--panel);min-width:0}
-.shelf .tab{background:none;border-color:transparent;color:var(--dim);padding:4px 10px}.shelf .tab.on{color:var(--text);background:var(--raise);border-color:var(--line)}
-.shelf .gap{width:10px}
+.shelf .tab{background:none;border-color:transparent;color:var(--dim);padding:4px 7px}.shelf .tab.on{color:var(--text);background:var(--raise);border-color:var(--line)}
+.shelf .gap{width:4px}
 .things{display:flex;gap:6px;overflow-x:auto;margin-top:7px;padding:2px 2px 5px}
 .thing{flex:none;width:78px;padding:5px 3px 3px;display:grid;grid-template-rows:46px 16px;justify-items:center;align-items:center;border-radius:8px}
 .thing .pic{display:grid;place-items:center;height:46px;font-size:24px;color:var(--dim)}.thing canvas{image-rendering:pixelated;display:block}
@@ -172,3 +172,5 @@ dialog.widebox{max-width:min(980px,96vw);width:auto}.depthbox{display:flex;gap:1
 .packlist .look{border:1px solid var(--line);border-radius:6px;cursor:pointer;text-align:center;min-width:0;grid-template-columns:minmax(0,1fr)}.packlist span{overflow-wrap:anywhere}
 .shapebar{left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);flex-wrap:wrap}.shapebar .row{align-items:center;gap:4px}
 .looks.plans{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.plans canvas,.plan{border-radius:4px;background:var(--line)}.plan{width:100%;display:block}
+.recipes{width:min(760px,82vw)}.recipes .looks{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}.recipes .look{white-space:normal;justify-items:start;text-align:left;padding:9px 11px}.recipes h3{margin:12px 0 6px}.myrules .row{margin:5px 0;font-size:13px;overflow-wrap:anywhere}.myrules .grow{min-width:0;flex:1}
+@media(max-width:1100px){.unbeaten{display:none}}

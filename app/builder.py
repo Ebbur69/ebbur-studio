@@ -39,7 +39,7 @@ KINDS = ["player", "enemy_stand", "enemy_walk", "enemy_fly", "enemy_chase", "col
          "carry", "mount", "swap"]
 STEPS = ["wait", "walk", "jump", "charge", "shoot", "fan", "rain", "spawn", "hover", "vanish", "bolt", "beam", "spin", "slam", "dig", "pull",
          "bombs", "ring", "dash", "chain", "drop", "quake", "own"]    # what a boss can do
-TRIGS = ["start", "gone", "touch", "defeat", "score", "time", "keys", "end", "solved", "has", "count", "hit", "every", "number", "night", "day", "won", "lost"]
+TRIGS = ["start", "gone", "touch", "defeat", "score", "time", "keys", "end", "solved", "has", "count", "hit", "every", "number", "night", "day", "won", "lost", "cleared"]
 TESTS = ["", "least", "below", "is"]                                    # what a rule can ask of one of the maker's own numbers
 ACTS = ["message", "score", "heal", "hurt", "life", "key", "remove", "appear", "next", "goto", "win",
         "gameover", "sound", "music", "weapon", "give", "take", "coins", "pay", "ask", "answer", "wait", "walk", "look", "fade", "story", "shake", "spend", "battle", "join", "rest", "save",

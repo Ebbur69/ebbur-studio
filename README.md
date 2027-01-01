@@ -37,7 +37,7 @@ The editor with everything turned on (**Advanced**):
 - **Several heroes:** let the player choose who to play as.
 - **Collecting:** make your own things to collect and decide what each one gives.
 - **Shapes and boss fights:** 40 ready shapes for fast levels, a workshop for your own, and boss fights you choose ready-made or build move by move, with a button to try them at once.
-- **Rules without code:** "when this happens, do that", for doors, messages, bosses and endings.
+- **Rules without code:** "when this happens, do that", for doors, messages, bosses and endings. Thirteen ready ones to pick from.
 - **Rooms and map:** join levels into one big world with a map that fills in as you explore.
 - **Adventure extras:** tools that open the way (axe, glove, raft), ledges to jump down, and day and night with creatures that only come out at night.
 - **Backgrounds in depth:** several layers that move at different speeds.

@@ -1126,6 +1126,13 @@ static u8 goalShut(void)                        /* the same when the player is t
     return 1;
 }
 
+static u8 foesLeft(void)                        /* for "every enemy is beaten": hidden ones wait for their turn and do not count */
+{
+    u8 i;
+    for (i = 1; i < FIRST_SHOT; i++) if (actors[i].on && !actors[i].dying && FOE(&actors[i]) && (!actors[i].hidden || actors[i].brain) && !HARMLESS(&actors[i])) return 1;
+    return 0;
+}
+
 static void pollRules(void)
 {
     u8 r, second = everyStep();
@@ -1149,6 +1156,11 @@ static void pollRules(void)
         switch (q->trig) {
         case T_GONE:
             if (count[q->obj]) ruleGoneSeen[r] = 1;
+            else ok = ruleGoneSeen[r];
+            break;
+        case T_CLEARED:
+            if (game.frames & 15) break;
+            if (foesLeft()) ruleGoneSeen[r] = 1;
             else ok = ruleGoneSeen[r];
             break;
         case T_SCORE: ok = game.score >= q->n; break;

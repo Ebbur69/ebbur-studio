@@ -29,10 +29,11 @@ function easyTop(top) {
     at ? h("div", {class: "row lvls"}, btn("◀", () => go(sel.levels - 1), {class: "small", disabled: !sel.levels, "aria-label": "Level before"}),
       h("select", {"aria-label": "Level", onchange: e => go(+e.target.value)}, P.levels.map((q, i) => h("option", {value: i, selected: i === sel.levels}, `${i + 1}. ${q.name}${isBeaten(q) ? " ★" : ""}`))),
       btn("▶", () => go(sel.levels + 1), {class: "small", disabled: sel.levels >= n - 1, "aria-label": "Next level"}), btn("+", newLevel, {class: "small", title: "New level", "aria-label": "New level"}),
-      l ? h("span", {class: isBeaten(l) ? "star" : "dim", help: "A level is finished when you have played it from the start to the end yourself. Changing it takes the star away."}, isBeaten(l) ? "★ Finished" : "Not beaten yet") : "") : "",
+      l ? h("span", {class: isBeaten(l) ? "star" : "dim unbeaten", help: "A level is finished when you have played it from the start to the end yourself. Changing it takes the star away."}, isBeaten(l) ? "★ Finished" : "Not beaten yet") : "") : "",
     h("span", {class: "grow"}),
     btn("Undo", undo, {disabled: !undos.length || !!game, help: "Ctrl+Z"}), btn("Redo", redo, {disabled: !redos.length || !!game, help: "Ctrl+Y"}),
     btn("Build ROM", buildRom, {help: "Makes a file you can run in any emulator or on a real Sega Genesis with a flash cartridge."}),
+    btn("Save as PC game", buildPc, {help: "Makes a Windows program (.exe) that anyone can start, without an emulator."}),
     btn("Guide", () => guide(), {help: "F1: how everything works, and your first game step by step"}),
     btn("Advanced", () => { stopGame(); easyMode(false); }, {help: "All the tools: drawing, objects, rules, sound, music and code. It is the same game, and you can switch back at any time."}),
     game ? btn("■ Edit", () => stopGame(true), {class: "go big", id: "play", help: "Esc"})
@@ -111,6 +112,7 @@ function easyShelf(l, themes) {
     tool("Look", () => { const q = {pic: true}; pickTheme("Change the look of the level", !!top, k => { if (!themes.length) return addPart("theme", k).then(() => { commit(); setBrush({kind: "terrain", theme: k, fam: pathsOf(k)[0]}); }); if (k !== themes[0]) { lv.brush = null; changeLook(sel.levels, themes[0], k, q.pic); } }, top ? "" : h("label", {class: "row"}, h("input", {type: "checkbox", checked: true, onchange: e => q.pic = e.target.checked}), "Change the background too")); }, "Give the whole level another look"),
     TOPS.includes(l.mode) ? "" : tool("Background", () => pickPicture(l), "The picture far away"),
     tool("Level", () => { easy.side = !easy.side; render(); }, "Name, size, music, weather and kind of level", easy.side),
+    tool("Ready rules", readyRules, "Make things happen: a door that opens when the enemies are beaten, people who talk, rewards …", false),
     tool("Random level", randomDialog, "Let the computer build a level that you can change"),
     ["platformer", "topdown", "brawl"].includes(l.mode) ? tool("Play from…", () => { easy.from = !easy.from; render(); }, "Click a place in the level to start playing there (or press P over it)", easy.from) : ""), row);
 }

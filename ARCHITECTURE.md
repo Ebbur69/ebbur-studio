@@ -97,6 +97,7 @@ Saved games keep the pictures they were made with.
 - Boss moves: `builder.STEPS` = `B_` in `engine.h` = `MOVES` in `app/ui/bosses.js`, run by `engine/bossmoves.h`. A step can have a condition (strength, distance); `plan` on the object holds warnings and mixed order.
 - Goals: a level's `goalObj`, `goalLeft` and `goalText` keep the goal shut until enough is collected or beaten. A button with `again` works as a switch.
 - Own numbers: `engine/numbers.h`, tests in `builder.TESTS`. Rules live in `app/ui/rules.js`; `ACT` = `builder.ACTS` = `A_`, `WHEN` = `builder.TRIGS` = `T_`.
+- Ready rules: `app/ui/recipes.js`, one row per recipe in `RECIPES` (group, title, text, questions, a function that gives the rules). They become ordinary rules. `T_CLEARED` (`cleared`) is true when no enemy is left: hidden and harmless ones do not count, see `foesLeft()` in `engine.c`.
 - "Change a copy" is `app/ui/change.js`.
 
 ## Minigames and puzzles
